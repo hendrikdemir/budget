@@ -48,6 +48,120 @@ class ReadingIng(AppTest):
             bank_import.read_file(HEADER.encode())  # no transactions
 
 
+RABO_HEADER = ('"IBAN/BBAN","Munt","BIC","Volgnr","Datum","Rentedatum","Bedrag","Saldo na trn","Tegenrekening IBAN/BBAN",'
+               '"Naam tegenpartij","Naam uiteindelijke partij","Naam initiërende partij","BIC tegenpartij","Code","Batch ID",'
+               '"Transactiereferentie","Machtigingskenmerk","Incassant ID","Betalingskenmerk","Omschrijving-1","Omschrijving-2",'
+               '"Omschrijving-3","Reden retour","Oorspr bedrag","Oorspr munt","Koers"')
+
+
+def rabo(number, day, amount, account, name, code, notes):
+    return (f'"NL00RABO0000000000","EUR","RABONL2U","{number}","{day}","{day}","{amount}","+1000,00","{account}",'
+            f'"{name}","","","","{code}","","","","","","{notes}","","","","","",""')
+
+
+RABO = "\n".join([
+    RABO_HEADER,
+    rabo("000000000000001", "2026-11-01", "-12,50", "", "CORNER GROCER 0042", "bc", "Apple Pay"),
+    rabo("000000000000002", "2026-11-01", "-1234,56", "NL00BANK0123456789", "Oakwood Rentals", "tb", "Rent November"),
+    rabo("000000000000003", "2026-11-02", "-100,00", "NL00RABO0000000001", "J. Doe", "tb", "Naar Rabo SpaarRekening"),
+    rabo("000000000000004", "2026-11-03", "+2850,00", "NL00BANK0000000001", "Northwind Ltd", "cb", "Salary"),
+]).encode()
+
+
+class ReadingRabobank(AppTest):
+    def read(self, data=RABO):
+        bank, found = bank_import.read_file(data)
+        self.assertEqual(bank, "Rabobank")
+        return found
+
+    def test_payments_transfers_and_income(self):
+        card, rent, saved, salary = self.read()
+        self.assertEqual((card["date"], card["amount"], card["kind"], card["payee"], card["description"]),
+                         ("2026-11-01", 1250, "expense", "Corner Grocer 0042", ""))
+        self.assertEqual((rent["amount"], rent["payee"], rent["description"]), (123456, "Oakwood Rentals", "Rent November"))
+        self.assertEqual((saved["kind"], saved["payee"]), ("save", ""))
+        self.assertEqual((salary["kind"], salary["amount"]), ("income", 285000))
+
+    def test_older_exports_not_in_utf8(self):
+        self.assertEqual(len(self.read(RABO.decode().encode("cp1252"))), 4)
+
+
+ABN_ROWS = [
+    "123456789\tEUR\t20261102\t20261102\t1000,00\t987,50\t-12,50\t"
+    "BEA, Apple Pay                   CORNER GROCER,PAS123             NR:AB12CD, 01.11.26/17:42        AMSTERDAM",
+    "123456789\tEUR\t20261101\t20261101\t2222,06\t987,50\t-1234,56\t"
+    "/TRTP/SEPA OVERBOEKING/IBAN/NL00BANK0123456789/BIC/BANKNL2A/NAME/Oakwood Rentals/REMI/Rent November/EREF/NOTPROVIDED",
+    "123456789\tEUR\t20261103\t20261103\t987,50\t3837,50\t2850,00\t"
+    "SEPA Overboeking                 IBAN: NL00BANK0000000001        BIC: BANKNL2A                    "
+    "Naam: Northwind Ltd              Omschrijving: Salary November",
+    "123456789\tEUR\t20261104\t20261104\t3837,50\t3737,50\t-100,00\t"
+    "/TRTP/SEPA OVERBOEKING/IBAN/NL00ABNA0000000002/BIC/ABNANL2A/NAME/J. Doe/REMI/Naar Direct Sparen/EREF/NOTPROVIDED",
+]
+ABN = "\n".join(ABN_ROWS).encode()
+
+
+class ReadingAbnAmro(AppTest):
+    def read(self, data=ABN):
+        bank, found = bank_import.read_file(data)
+        self.assertEqual(bank, "ABN AMRO")
+        return found
+
+    def test_a_card_payment(self):
+        t = self.read()[0]
+        self.assertEqual((t["date"], t["paid_date"], t["amount"], t["kind"], t["payee"]),
+                         ("2026-11-01", "2026-11-02", 1250, "expense", "Corner Grocer"))
+
+    def test_transfers_in_both_styles(self):
+        _, rent, salary, saved = self.read()
+        self.assertEqual((rent["amount"], rent["payee"], rent["description"], rent["paid_date"]),
+                         (123456, "Oakwood Rentals", "Rent November", None))
+        self.assertEqual((salary["kind"], salary["amount"], salary["payee"], salary["description"]),
+                         ("income", 285000, "Northwind Ltd", "Salary November"))
+        self.assertEqual((saved["kind"], saved["payee"]), ("save", ""))
+
+    def test_an_older_card_payment(self):
+        row = "123456789\tEUR\t20261102\t20261102\t1000,00\t987,50\t-12,50\tBEA   NR:AB12CD   01.11.26/17.42 CORNER GROCER,PAS123"
+        t = self.read(row.encode())[0]
+        self.assertEqual((t["date"], t["payee"]), ("2026-11-01", "Corner Grocer"))
+
+    def test_with_a_header_row(self):
+        header = "accountNumber\tmutationcode\ttransactiondate\tvaluedate\tstartsaldo\tendsaldo\tamount\tdescription"
+        self.assertEqual(len(self.read("\n".join([header, *ABN_ROWS]).encode())), 4)
+
+
+BUNQ_HEADER = '"Date";"Interest Date";"Amount";"Account";"Counterparty";"Name";"Description"'
+BUNQ_ROWS = [
+    '"2026-11-01";"2026-11-01";"-12,50";"NL00BUNQ0000000000";"";"CORNER GROCER";"CORNER GROCER AMSTERDAM, NL"',
+    '"2026-11-01";"2026-11-01";"-1.234,56";"NL00BUNQ0000000000";"NL00BANK0123456789";"Oakwood Rentals";"Rent November"',
+    '"2026-11-03";"2026-11-03";"2.850,00";"NL00BUNQ0000000000";"NL00BANK0000000001";"Northwind Ltd";"Salary"',
+]
+BUNQ = "\n".join([BUNQ_HEADER, *BUNQ_ROWS]).encode()
+
+
+class ReadingBunq(AppTest):
+    def read(self, data=BUNQ):
+        bank, found = bank_import.read_file(data)
+        self.assertEqual(bank, "bunq")
+        return found
+
+    def test_payments_and_income(self):
+        card, rent, salary = self.read()
+        self.assertEqual((card["date"], card["amount"], card["kind"], card["payee"]), ("2026-11-01", 1250, "expense", "Corner Grocer"))
+        self.assertEqual((rent["amount"], rent["payee"], rent["description"]), (123456, "Oakwood Rentals", "Rent November"))
+        self.assertEqual((salary["kind"], salary["amount"]), ("income", 285000))
+
+    def test_comma_separated_with_decimal_points(self):
+        data = BUNQ.decode().replace('";"', '","').replace("-1.234,56", "-1,234.56").replace("-12,50", "-12.50")
+        self.assertEqual([t["amount"] for t in self.read(data.encode())], [1250, 123456, 285000])
+
+
+class Amounts(AppTest):
+    def test_bank_amounts(self):
+        for text, expected in [("12,50", 1250), ("-1.234,56", 123456), ("+1234,56", 123456), ("1,234.56", 123456),
+                               ("1234.5", 123450), ("7", 700)]:
+            self.assertEqual(bank_import.cents(text), expected, text)
+
+
 class Suggestions(AppTest):
     def test_known_payee_and_budget(self):
         food = self.item(self.category("Groceries"), "Food", 30000)

@@ -215,7 +215,7 @@
   },
   "guide": {
     "addAnExpense": "Add an expense",
-    "addAnExpenseYourselfOr": "Add an expense yourself, or import your transactions from your bank (ING for now).",
+    "addAnExpenseYourselfOr": "Add an expense yourself, or import your transactions from your bank (ING, Rabobank, ABN AMRO or bunq).",
     "addWhatYouSpend": "Add what you spend",
     "done": "(done)",
     "enterYourBankBalance": "Enter your bank balance",

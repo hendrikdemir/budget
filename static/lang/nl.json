@@ -215,7 +215,7 @@
   },
   "guide": {
     "addAnExpense": "Uitgave toevoegen",
-    "addAnExpenseYourselfOr": "Voeg zelf een uitgave toe, of importeer je transacties van je bank (voorlopig ING).",
+    "addAnExpenseYourselfOr": "Voeg zelf een uitgave toe, of importeer je transacties van je bank (ING, Rabobank, ABN AMRO of bunq).",
     "addWhatYouSpend": "Voeg toe wat je uitgeeft",
     "done": "(klaar)",
     "enterYourBankBalance": "Vul je saldo in",
