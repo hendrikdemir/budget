@@ -14,7 +14,7 @@ from datetime import date
 from pathlib import Path
 
 try:
-    from playwright.sync_api import sync_playwright
+    from playwright.sync_api import expect, sync_playwright
 except ImportError:  # the app itself doesn't need Playwright
     sync_playwright = None
 
@@ -198,3 +198,30 @@ class FirstSteps(PageTest):
         self.assertIn("Fresh Market", page.locator("#expenses").inner_text())
         self.assertFalse(page.locator("#guide").is_visible())  # both steps done
         self.check(page, "after the first steps")
+
+
+class PlansReachTheOverview(PageTest):
+    """Changing the expected income in the Outlook updates "Ready for next month?" on the
+    overview right away, not only after a restart."""
+
+    @staticmethod
+    def seed():
+        month = date.today().isoformat()[:7]
+        with db.session() as conn:
+            api.set_balance_start(conn, None, {"account": "bank", "amount": 50000, "date": f"{month}-01"}, None)
+            api.save_plan(conn, None, {"kind": "income", "name": "Salary", "amount": 200000, "start_month": month}, None)
+            api.save_settings(conn, None, {"mode": "full", "language": "en", "number_format": "point"}, None)
+
+    def test_new_expected_income_on_the_overview(self):
+        page = self.open()
+        rows = page.locator("#result-rows")  # filled in, even when it's too early in the month to show it
+        expect(rows).to_contain_text("2,000.00")
+        page.click('.tabs a[data-view="outlook"]')
+        page.click("#plans-income [data-plan]")
+        page.wait_for_selector("#plan-dialog[open]")
+        page.fill("#plan-form [name=amount]", "2345.00")
+        page.click("#plan-form .primary-btn")
+        page.wait_for_selector("#plan-dialog:not([open])", state="attached")
+        page.click('.tabs a[data-view="overview"]')
+        expect(rows).to_contain_text("2,345.00")
+        self.assertEqual(self.errors, [])
