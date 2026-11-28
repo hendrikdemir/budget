@@ -6,6 +6,7 @@ import { cap, currencySymbol, currentMonth, example, inputAmount, isoDate, money
 import { helpTip } from "./help.js";
 import { element, html, setHtml } from "./html.js";
 import { t } from "./i18n.js";
+import { load } from "./overview.js";
 import { openTransaction } from "./transaction.js";
 import { $, api, columnTips, confirmDialog, fieldError, once, tipHead, toast } from "./ui.js";
 
@@ -164,6 +165,8 @@ bufferForm.onsubmit = once(async (e) => {
 });
 
 // ---- Plans (expected income and planned expenses) ----
+// After a change, load() the month again: "Ready for next month?" on the overview and the
+// income in Edit budgets count on the plans, and it re-renders this page too (data-changed).
 function planPeriod(p) {
   const short = (m) => monthName(m, "short");
   if (p.end_month === p.start_month) return short(p.start_month);
@@ -221,7 +224,7 @@ async function reloadPlan() {
   [plans, incomeTotal] = await Promise.all([api("/api/plans"), api("/api/income-total")]);
   editingPlan = plans.find((p) => p.id === editingPlan.id);
   renderPlanChanges();
-  renderOutlook();
+  load();
 }
 $("#change-add").onclick = once(async () => {
   const amount = parseAmount($("#change-amount").value);
@@ -319,8 +322,7 @@ planForm.onsubmit = once(async (e) => {
   await api(editingPlan ? `/api/plans/${editingPlan.id}` : "/api/plans", { method: editingPlan ? "PUT" : "POST", body });
   $("#plan-dialog").close();
   toast(editingPlan ? t("outlook.planUpdated") : t("outlook.planAdded"));
-  renderOutlook();
-  document.dispatchEvent(new Event("data-changed")); // e.g. the income in Edit budgets
+  load();
 });
 $("#plan-delete").onclick = once(async () => {
   if (!(await confirmDialog({
@@ -329,6 +331,6 @@ $("#plan-delete").onclick = once(async () => {
   }))) return;
   await api(`/api/plans/${editingPlan.id}`, { method: "DELETE" });
   $("#plan-dialog").close();
-  renderOutlook();
+  load();
 });
 $("#plan-no-end").onclick = () => { planEnd = null; renderPlanDates(); };
