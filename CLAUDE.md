@@ -26,6 +26,8 @@ pywebview and PyInstaller are used for the desktop app. There is no web build st
   which systems the release is for), builds, tags `v<VERSION>`, pushes and publishes the GitHub release.
 - `docs/`: the website (GitHub Pages, the `website` preview) and the screenshots. Its download buttons look up the newest
   release with each system's file, like the app's update check.
+  It shows lighter copies of the screenshots and a link preview from `docs/images/`, made by
+  `packaging/make_website_images.py`: run it after regenerating the screenshots or changing the headline.
 - `app/web.py`: HTTP server. Routes `/api/<resource>[/<id>]` to `app/api.py` `ROUTES`,
   everything else to `static/`. Sends `Cache-Control: no-cache` and a strict Content-Security-Policy
   (only the app's own scripts, nothing from elsewhere, no frames).

@@ -5,7 +5,57 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Budget: a calm, private budget app for Mac and Windows</title>
 <meta name="description" content="A calm budget app that starts simple, even if you've never kept a budget, and grows with you. In English and Dutch. No account, no subscription, no cloud.">
-<link rel="icon" href="icon.png">
+<link rel="canonical" href="https://hendrikdemir.github.io/budget/">
+<link rel="icon" href="images/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="images/favicon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+<meta name="theme-color" content="#f0f6f0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1b242b" media="(prefers-color-scheme: dark)">
+<!-- The preview when someone shares the link. The image is made by packaging/make_website_images.py. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Budget">
+<meta property="og:locale" content="en_GB">
+<meta property="og:url" content="https://hendrikdemir.github.io/budget/">
+<meta property="og:title" content="Budget: a calm, private budget app for Mac and Windows">
+<meta property="og:description" content="A calm budget app that starts simple, even if you've never kept a budget, and grows with you. In English and Dutch. No account, no subscription, no cloud.">
+<meta property="og:image" content="https://hendrikdemir.github.io/budget/images/social-preview.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Budget: a calm budget, from your very first euro. No account, no subscription, no cloud. Free for Mac and Windows.">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Budget",
+  "description": "A calm budget app that starts simple, even if you've never kept a budget, and grows with you. In English and Dutch. No account, no subscription, no cloud.",
+  "url": "https://hendrikdemir.github.io/budget/",
+  "image": "https://hendrikdemir.github.io/budget/images/social-preview.jpg",
+  "screenshot": "https://hendrikdemir.github.io/budget/images/overview-simple-light.webp",
+  "applicationCategory": "FinanceApplication",
+  "operatingSystem": "macOS, Windows 10, Windows 11",
+  "inLanguage": [
+    "en",
+    "nl"
+  ],
+  "downloadUrl": "https://hendrikdemir.github.io/budget/#download",
+  "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+  "isAccessibleForFree": true,
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "EUR"
+  },
+  "author": {
+    "@type": "Person",
+    "name": "Hendrik Demir",
+    "url": "https://github.com/hendrikdemir"
+  },
+  "sameAs": "https://github.com/hendrikdemir/budget"
+}
+</script>
+<link rel="preload" href="fonts/Geist.woff2" as="font" type="font/woff2" crossorigin>
 <style>
   /* The same palette, font and frosted cards as the app (static/style.css). */
   @font-face { font-family: "Geist"; src: url("fonts/Geist.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
@@ -209,7 +259,7 @@
 <body>
 <header class="topbar">
   <div class="wrap">
-    <a class="brand" href="#"><img src="icon.png" alt="">Budget</a>
+    <a class="brand" href="#"><img src="images/logo.png" alt="" width="30" height="30">Budget</a>
     <nav>
       <a href="#simple">Features</a>
       <a href="#install">Installing</a>
@@ -237,8 +287,8 @@
     <p class="meta" id="version">Free · macOS on Apple Silicon · Windows 10 and 11 (64-bit)</p>
     <div class="frame fade">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="screenshots/overview-simple-dark.png">
-        <img src="screenshots/overview-simple-light.png" alt="The Budget overview: spending this month, the bank balance and what's left in each budget">
+        <source media="(prefers-color-scheme: dark)" srcset="images/overview-simple-dark.webp">
+        <img src="images/overview-simple-light.webp" width="2000" height="1700" fetchpriority="high" alt="The Budget overview: spending this month, the bank balance and what's left in each budget">
       </picture>
     </div>
   </section>
@@ -261,8 +311,8 @@
         </ul>
       </div>
       <div class="shot wide"><picture class="dialog-shot">
-        <source media="(prefers-color-scheme: dark)" srcset="screenshots/starter-dark.png">
-        <img src="screenshots/starter.png" alt="Edit budgets: the income compared with the budgets, and suggested budgets with some amounts filled in">
+        <source media="(prefers-color-scheme: dark)" srcset="images/starter-dark.webp">
+        <img src="images/starter.webp" width="1160" height="1720" loading="lazy" alt="Edit budgets: the income compared with the budgets, and suggested budgets with some amounts filled in">
       </picture></div>
     </div>
 
@@ -277,8 +327,8 @@
         </ul>
       </div>
       <div class="shot"><picture class="dialog-shot">
-        <source media="(prefers-color-scheme: dark)" srcset="screenshots/transaction-simple-dark.png">
-        <img src="screenshots/transaction-simple.png" alt="Adding an expense to the Groceries budget, with a preview of what's left">
+        <source media="(prefers-color-scheme: dark)" srcset="images/transaction-simple-dark.webp">
+        <img src="images/transaction-simple.webp" width="880" height="1156" loading="lazy" alt="Adding an expense to the Groceries budget, with a preview of what's left">
       </picture></div>
     </div>
 
@@ -286,8 +336,8 @@
       <h3>It grows with you</h3>
       <p>When something more becomes useful, like keeping your bank balance or planning ahead, Budget offers it. One thing at a time, and Not now puts it away.</p>
       <picture class="shot">
-        <source media="(prefers-color-scheme: dark)" srcset="screenshots/offer-dark.png">
-        <img src="screenshots/offer.png" alt="An offer on the overview: plan ahead with the Outlook, with Not now and Turn on Extended mode">
+        <source media="(prefers-color-scheme: dark)" srcset="images/offer-dark.webp">
+        <img src="images/offer.webp" width="1576" height="266" loading="lazy" alt="An offer on the overview: plan ahead with the Outlook, with Not now and Turn on Extended mode">
       </picture>
     </div>
   </section>
@@ -300,8 +350,8 @@
     </div>
     <div class="frame fade">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="screenshots/outlook.png">
-        <img src="screenshots/outlook-light.png" alt="The Outlook: savings today, how much is free to spend, and a chart of expected savings for the next 12 months">
+        <source media="(prefers-color-scheme: dark)" srcset="images/outlook.webp">
+        <img src="images/outlook-light.webp" width="2000" height="1700" loading="lazy" alt="The Outlook: savings today, how much is free to spend, and a chart of expected savings for the next 12 months">
       </picture>
     </div>
     <div class="card features">
@@ -351,7 +401,7 @@
             <li>Open Budget.</li>
           </ol>
           <p class="note">The first time, macOS says it can't open Budget, because the app isn't signed with a paid Apple Developer account. Click <strong>Done</strong>, open <strong>System Settings → Privacy &amp; Security</strong>, scroll down to <strong>Security</strong> and click <strong>Open Anyway</strong>. You only have to do this once.</p>
-          <img src="screenshots/open-anyway.png" alt="System Settings, Privacy &amp; Security: the Open Anyway button next to the message that Budget was blocked">
+          <img src="images/open-anyway.webp" width="1424" height="864" loading="lazy" alt="System Settings, Privacy &amp; Security: the Open Anyway button next to the message that Budget was blocked">
         </div>
         <div id="install-windows">
           <h3>On Windows</h3>
@@ -361,7 +411,7 @@
             <li>Open Budget from the Start menu.</li>
           </ol>
           <p class="note">Budget isn't signed with a paid certificate yet, so Windows may warn that it protected your PC. Click <strong>More info</strong>, then <strong>Run anyway</strong>. Your browser may also ask whether to keep the download: choose <strong>Keep</strong>.</p>
-          <img src="screenshots/run-anyway.png" alt="The Windows protected your PC message: More info is clicked, and the Run anyway button is highlighted">
+          <img src="images/run-anyway.webp" width="1424" height="748" loading="lazy" alt="The Windows protected your PC message: More info is clicked, and the Run anyway button is highlighted">
         </div>
       </div>
     </div>
