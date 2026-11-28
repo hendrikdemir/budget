@@ -2,12 +2,13 @@
 
 Run from anywhere:   python3 packaging/release.py
 Only look, change nothing:   python3 packaging/release.py --dry-run
+With notes written beforehand:   python3 packaging/release.py --notes path/to/notes.md
 
 Steps:
 1. Checks that you're on main, everything is committed and pushed, and the tests pass.
 2. Looks at what changed since the last release and suggests a patch, minor or major version
    (see suggest_bump), which you confirm or change.
-3. Drafts release notes from the commits, for you to edit. They're shown in the app's
+3. Drafts release notes from the commits, for you to edit (or, with --notes, uses that file as it is). They're shown in the app's
    "What's new" box, so write them for users.
 4. Asks which systems the release is for: both, or only the Mac or Windows (for a fix that only
    matters on one). Apps only hear about releases with a file for their own system (app/updates.py).
@@ -208,9 +209,20 @@ def choose_version():
     return version, tag, [m.splitlines()[0] for m in messages]
 
 
-def write_notes(version, commits):
+def write_notes(version, commits, prepared=None):
     step("Release notes")
     NOTES_FILE.parent.mkdir(exist_ok=True)
+    if prepared:  # written beforehand: use them as they are, no editing step to forget saving in
+        notes = prepared.read_text(encoding="utf-8").strip()
+        if not notes or notes == "-":
+            stop(f"The release notes in {prepared} are empty.")
+        if prepared.resolve() != NOTES_FILE.resolve():
+            NOTES_FILE.write_text(f"{notes}\n", encoding="utf-8")
+        print(f"  From {prepared}:")
+        print("\n" + "\n".join(f"  {line}" for line in notes.splitlines()))
+        if not confirm("Release with these notes?"):
+            stop("Not released. Change the notes file and run release.py again.")
+        return notes
     draft = "\n".join(f"- {c}" for c in commits if not c.startswith(("Revert", "Merge")))
     NOTES_FILE.write_text(
         f"{draft}\n" if commits else "- \n", encoding="utf-8")
@@ -310,6 +322,14 @@ def publish(version, notes, systems):
 
 def main():
     dry_run = "--dry-run" in sys.argv
+    prepared = None
+    if "--notes" in sys.argv:
+        index = sys.argv.index("--notes") + 1
+        if index >= len(sys.argv):
+            stop("--notes needs the notes file, e.g. --notes dist/release-notes-1.2.0.md")
+        prepared = Path(sys.argv[index]).expanduser()
+        if not prepared.is_file():
+            stop(f"There's no notes file at {prepared}.")
     check_ready(dry_run)
     version, previous, commits = choose_version()
     print(f"\n  → Budget {version}")
@@ -319,7 +339,7 @@ def main():
     if git("tag", "--list", f"v{version}"):
         stop(f"The tag v{version} already exists.")
     systems = choose_systems()
-    notes = write_notes(version, commits if previous else ["First release"])
+    notes = write_notes(version, commits if previous else ["First release"], prepared)
     original = current_version()
     set_version(version)
     try:
