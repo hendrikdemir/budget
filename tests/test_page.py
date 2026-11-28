@@ -14,7 +14,7 @@ from datetime import date
 from pathlib import Path
 
 try:
-    from playwright.sync_api import sync_playwright
+    from playwright.sync_api import expect, sync_playwright
 except ImportError:  # the app itself doesn't need Playwright
     sync_playwright = None
 
@@ -215,7 +215,7 @@ class PlansReachTheOverview(PageTest):
     def test_new_expected_income_on_the_overview(self):
         page = self.open()
         rows = page.locator("#result-rows")  # filled in, even when it's too early in the month to show it
-        self.assertIn("2,000.00", rows.text_content())
+        expect(rows).to_contain_text("2,000.00")
         page.click('.tabs a[data-view="outlook"]')
         page.click("#plans-income [data-plan]")
         page.wait_for_selector("#plan-dialog[open]")
@@ -223,6 +223,5 @@ class PlansReachTheOverview(PageTest):
         page.click("#plan-form .primary-btn")
         page.wait_for_selector("#plan-dialog:not([open])", state="attached")
         page.click('.tabs a[data-view="overview"]')
-        page.wait_for_timeout(300)
-        self.assertIn("2,345.00", rows.text_content())
+        expect(rows).to_contain_text("2,345.00")
         self.assertEqual(self.errors, [])
