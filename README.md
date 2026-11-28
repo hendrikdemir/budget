@@ -62,7 +62,7 @@ Your spending, what's left in each budget, and anything spent outside your budge
 
 Export your transactions from your bank as CSV and choose **Import** above your transactions. Budget fills in every transaction: the date you paid and the day it left your bank, the payee, the note, and savings transfers. Payees you've paid before get the name and budget you used last time. You review each one before anything is added, and transactions that look like they're already in Budget are unchecked, so nothing is added twice.
 
-Budget reads exports from ING (Netherlands) for now. Each bank has its own small reader, so more banks can be added. It also reads its own CSV exports, with their budgets and splits, for example to move transactions between two copies of Budget.
+Budget reads a CSV from any bank. It recognises the date, amount, payee and note columns by their names; when it can't tell which column is which (or the file has no header row), it asks you once and remembers your choice for files like it. **Wrong columns?** in the review lets you choose again. ING exports get extra care: the day you paid by card, and savings transfers. Budget also reads its own CSV exports, with their budgets and splits, for example to move transactions between two copies of Budget.
 
 ### Find anything
 
