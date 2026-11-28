@@ -1,5 +1,7 @@
 // Importing transactions from a bank export (CSV). The server reads the file and suggests
 // payees, budgets and likely duplicates; here every transaction is reviewed before any is added.
+// For a bank Budget doesn't know, the server recognises the columns, or the user chooses them
+// once (remembered for files like it).
 import { combobox } from "./controls.js";
 import { DATE_LOCALE, cap, money, shortDate } from "./format.js";
 import { html, setHtml } from "./html.js";
@@ -10,20 +12,83 @@ import { $, api, once, toast } from "./ui.js";
 const KINDS = { expense: T("common.expense"), income: T("common.income"), save: T("common.toSavings"), withdraw: T("common.fromSavings") };
 let rows = []; // [{ t, include, budget (combobox) }]
 
+let file = null; // { name, data }: the chosen file, to read again with other columns
+let choose = null; // which column is which, for a CSV from a bank without its own reader
+
 $("#bank-import-btn").onclick = () => $("#bank-file").click();
 $("#bank-file").onchange = async (e) => {
-  const file = e.target.files[0];
+  const chosen = e.target.files[0];
   e.target.value = ""; // so the same file can be chosen again
-  if (!file) return;
-  const preview = await api("/api/bank-import-preview", { method: "POST", body: await file.arrayBuffer() });
-  open(preview);
+  if (!chosen) return;
+  file = { name: chosen.name, data: await chosen.arrayBuffer() };
+  read();
+};
+
+async function read(columns) {
+  const query = columns ? `?columns=${encodeURIComponent(JSON.stringify(columns))}` : "";
+  const preview = await api(`/api/bank-import-preview${query}`, { method: "POST", body: file.data });
+  choose = preview.choose;
+  if (preview.transactions) {
+    $("#columns-dialog").close();
+    open(preview);
+  } else {
+    askColumns();
+  }
+}
+
+// ---- Which column is which ----
+
+const FIELDS = ["date", "amount", "payee", "description", "direction"];
+const OPTIONAL = ["description", "direction"];
+
+function askColumns() {
+  const { header, rows: examples, guess, failed } = choose;
+  const width = Math.max(header?.length || 0, ...examples.map((r) => r.length));
+  const columns = Array.from({ length: width }, (_, i) => {
+    const name = header?.[i] || T("import.column", { number: i + 1 });
+    const example = examples.map((r) => r[i]).find((v) => v?.trim());
+    return { value: String(i), label: example ? `${name} · ${example.trim().slice(0, 40)}` : name };
+  });
+  for (const field of FIELDS) {
+    const select = $(`#columns-form [name="${field}"]`);
+    const none = OPTIONAL.includes(field) || guess[field] == null ? [{ value: "", label: T("import.none") }] : [];
+    setHtml(select, html`${[...none, ...columns].map((c) => html`<option value="${c.value}">${c.label}</option>`)}`);
+    select.value = guess[field] == null ? "" : String(guess[field]);
+  }
+  $("#columns-hint").textContent = failed ? T("import.columnsDontFit") : T("import.chooseTheColumns");
+  $("#columns-error").textContent = "";
+  if (!$("#columns-dialog").open) $("#columns-dialog").showModal();
+}
+
+$("#columns-form").onsubmit = once(async (e) => {
+  e.preventDefault();
+  const columns = Object.fromEntries(FIELDS.map((f) => {
+    const value = $(`#columns-form [name="${f}"]`).value;
+    return [f, value === "" ? null : Number(value)];
+  }));
+  if (["date", "amount", "payee"].some((f) => columns[f] == null)) {
+    $("#columns-error").textContent = T("import.chooseEveryRequired");
+    return;
+  }
+  const picked = Object.values(columns).filter((v) => v != null);
+  if (new Set(picked).size < picked.length) {
+    $("#columns-error").textContent = T("import.chooseDifferentColumns");
+    return;
+  }
+  await read(columns);
+});
+
+$("#bank-columns").onclick = () => {
+  $("#bank-dialog").close();
+  askColumns();
 };
 
 const weekday = (iso) => cap(new Date(`${iso}T00:00`).toLocaleDateString(DATE_LOCALE, { weekday: "short" }));
 
 function open({ bank, transactions, lines }) {
   const duplicates = transactions.filter((t) => t.duplicate).length;
-  $("#bank-title").textContent = T("import.title", { count: transactions.length, bank });
+  $("#bank-title").textContent = T("import.title", { count: transactions.length, bank: bank || file.name });
+  $("#bank-columns").hidden = !choose;
   $("#bank-hint").textContent = T("import.checkEachOneAndChoose") +
     (duplicates ? ` ${T("import.duplicates", { count: duplicates })}` : "");
   // Everything here comes from the file: html`…` keeps it text, whatever a payee is called.

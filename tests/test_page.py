@@ -94,6 +94,7 @@ class EveryScreen(PageTest):
             self.check(page, f"{where}, {dialog}")
             page.keyboard.press("Escape")
             page.wait_for_selector(f"{dialog}:not([open])", state="attached")
+        self.import_any_bank(page, where)
         if extended:
             page.goto(self.url + "#outlook")
             page.wait_for_selector("#outlook-chart svg")
@@ -106,6 +107,26 @@ class EveryScreen(PageTest):
             page.wait_for_selector("#buffer-dialog[open]")
             self.check(page, f"{where}, buffer")
             page.keyboard.press("Escape")
+
+    def import_any_bank(self, page, where):
+        """A CSV from a bank Budget doesn't know: choose the columns, review, choose again."""
+        with db.session() as conn:
+            conn.execute("DELETE FROM settings WHERE key = 'import_columns'")
+        rows = "03-11-2026;NL00BANK0000000000;1.000,00;12,50;Debet;Corner Grocer;Card payment\n" * 2
+        page.set_input_files("#bank-file", {"name": "statement.csv", "mimeType": "text/csv", "buffer": rows.encode()})
+        page.wait_for_selector("#columns-dialog[open]")
+        self.check(page, f"{where}, choosing columns")
+        for field, column in (("date", "0"), ("amount", "3"), ("payee", "5"), ("direction", "4")):
+            page.select_option(f'#columns-form [name="{field}"]', column)
+        page.locator('#columns-form [type="submit"]').click()
+        page.wait_for_selector("#bank-dialog[open]")
+        self.assertEqual(page.locator("#bank-list .bank-payee").first.input_value(), "Corner Grocer")
+        self.check(page, f"{where}, review")
+        page.locator("#bank-columns").click()
+        page.wait_for_selector("#columns-dialog[open]")
+        self.assertEqual(page.locator('#columns-form [name="amount"]').input_value(), "3")
+        page.keyboard.press("Escape")
+        page.wait_for_selector("#columns-dialog:not([open])", state="attached")
 
     def test_every_page_and_dialog(self):
         for language in ("en", "nl"):

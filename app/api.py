@@ -1,5 +1,6 @@
 """HTTP API handlers. Each takes (conn, id, body, query) and returns JSON-able data.
 Amounts in requests and responses are whole cents."""
+import json
 import re
 
 from . import VERSION, accounts, i18n, backup, bank_import, budgets, export, outlook, updates
@@ -103,9 +104,18 @@ def list_payees(conn, _, __, ___):
 
 # ---- Importing from a bank ----
 
-def bank_import_preview(conn, _, body, __):
-    """The transactions in an exported bank file, with suggestions, to review. Nothing is added yet."""
-    return bank_import.preview(conn, body, list_payees(conn, None, None, None))
+def bank_import_preview(conn, _, body, query):
+    """The transactions in an exported bank file, with suggestions, to review. Nothing is added yet.
+    `?columns={"date": 0, …}` says which column is which in a CSV from a bank without its own reader."""
+    columns = None
+    if query and query.get("columns"):
+        try:
+            columns = json.loads(query["columns"][0])
+        except ValueError:
+            columns = None
+        if not isinstance(columns, dict):
+            raise ApiError("errors.generic")
+    return bank_import.preview(conn, body, list_payees(conn, None, None, None), columns)
 
 
 def bank_import_add(conn, _, body, __):

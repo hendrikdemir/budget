@@ -41,11 +41,107 @@ class ReadingIng(AppTest):
     def test_semicolon_separated_exports(self):
         self.assertEqual(len(self.read(ING.replace(b'","', b'";"'))), 4)
 
+    def test_no_transactions(self):
+        with self.assertRaises(ApiError):
+            bank_import.read_file(HEADER.encode())
+
+
+RABO_HEADER = ('"IBAN/BBAN","Munt","BIC","Volgnr","Datum","Rentedatum","Bedrag","Saldo na trn","Tegenrekening IBAN/BBAN",'
+               '"Naam tegenpartij","Naam uiteindelijke partij","Naam initiërende partij","BIC tegenpartij","Code","Batch ID",'
+               '"Transactiereferentie","Machtigingskenmerk","Incassant ID","Betalingskenmerk","Omschrijving-1","Omschrijving-2",'
+               '"Omschrijving-3","Reden retour","Oorspr bedrag","Oorspr munt","Koers"')
+
+
+def rabo(number, day, amount, account, name, code, notes):
+    return (f'"NL00BANK0000000000","EUR","BANKNL2A","{number}","{day}","{day}","{amount}","+1000,00","{account}",'
+            f'"{name}","","","","{code}","","","","","","{notes}","","","","","",""')
+
+
+# Made-up files shaped like a few banks' exports, read without a reader of their own.
+RABO = "\n".join([
+    RABO_HEADER,
+    rabo("000000000000001", "2026-11-01", "-12,50", "", "CORNER GROCER 0042", "bc", ""),
+    rabo("000000000000002", "2026-11-01", "-1234,56", "NL00BANK0123456789", "Oakwood Rentals", "tb", "Rent November"),
+    rabo("000000000000003", "2026-11-02", "-100,00", "NL00BANK0000000001", "J. Doe", "tb", "Naar Oranje Spaarrekening"),
+    rabo("000000000000004", "2026-11-03", "+2850,00", "NL00BANK0000000001", "Northwind Ltd", "cb", "Salary"),
+]).encode("cp1252")  # older exports aren't UTF-8
+BUNQ = "\n".join([
+    '"Date";"Interest Date";"Amount";"Account";"Counterparty";"Name";"Description"',
+    '"2026-11-01";"2026-11-01";"-12,50";"NL00BANK0000000000";"";"CORNER GROCER";"CORNER GROCER AMSTERDAM, NL"',
+    '"2026-11-01";"2026-11-01";"-1.234,56";"NL00BANK0000000000";"NL00BANK0123456789";"Oakwood Rentals";"Rent November"',
+    '"2026-11-03";"2026-11-03";"2.850,00";"NL00BANK0000000000";"NL00BANK0000000001";"Northwind Ltd";"Salary"',
+]).encode()
+SIGNLESS = "\n".join([
+    "Boekdatum,Rekening,Bedrag,Debet/Credit,Naam tegenrekening,Omschrijving",
+    "03/11/2026,NL00BANK0000000000,12.50,Debet,Corner Grocer,",
+    "13/11/2026,NL00BANK0000000000,2850.00,Credit,Northwind Ltd,Salary",
+]).encode()
+HEADLESS = "\n".join([
+    '"03-11-2026","NL00BANK0000000000","1.000,00","12,50","Debet","Corner Grocer","Card payment"',
+    '"04-11-2026","NL00BANK0000000000","987,50","2.850,00","Credit","Northwind Ltd","Salary"',
+]).encode()
+COLUMNS = {"date": 0, "amount": 3, "direction": 4, "payee": 5, "description": 6}
+
+
+class ReadingAnyBank(AppTest):
+    """A CSV from a bank without its own reader: the columns are recognised, or chosen once."""
+
+    def preview(self, data, columns=None):
+        return bank_import.preview(self.conn, data, [], columns)
+
+    def test_recognised_by_their_names(self):
+        card, rent, saved, salary = self.preview(RABO)["transactions"]
+        self.assertEqual((card["date"], card["amount"], card["kind"], card["payee"], card["description"]),
+                         ("2026-11-01", 1250, "expense", "Corner Grocer 0042", ""))
+        self.assertEqual((rent["amount"], rent["payee"], rent["description"]), (123456, "Oakwood Rentals", "Rent November"))
+        self.assertEqual((saved["kind"], saved["payee"]), ("save", ""))
+        self.assertEqual((salary["kind"], salary["amount"]), ("income", 285000))
+        p = self.preview(BUNQ)
+        self.assertEqual((p["bank"], p["choose"]["guess"]), (None, {"date": 0, "amount": 2, "direction": None, "payee": 5, "description": 6}))
+        self.assertEqual([(t["payee"], t["amount"], t["kind"]) for t in p["transactions"]],
+                         [("Corner Grocer", 1250, "expense"), ("Oakwood Rentals", 123456, "expense"), ("Northwind Ltd", 285000, "income")])
+
+    def test_a_column_for_in_or_out_and_dates_day_first(self):
+        card, salary = self.preview(SIGNLESS)["transactions"]
+        self.assertEqual((card["date"], card["kind"], card["amount"]), ("2026-11-03", "expense", 1250))
+        self.assertEqual((salary["date"], salary["kind"]), ("2026-11-13", "income"))
+        us = SIGNLESS.replace(b"13/11/2026", b"11/23/2026")
+        self.assertEqual([t["date"] for t in self.preview(us)["transactions"]], ["2026-03-11", "2026-11-23"])
+
+    def test_without_a_header_it_asks_once(self):
+        ask = self.preview(HEADLESS)["choose"]
+        self.assertEqual((ask["header"], len(ask["rows"]), ask["guess"]["date"]), (None, 2, 0))
+        self.assertNotIn("transactions", self.preview(HEADLESS))
+        first = self.preview(HEADLESS, COLUMNS)["transactions"]
+        self.assertEqual([(t["payee"], t["amount"], t["kind"], t["description"]) for t in first],
+                         [("Corner Grocer", 1250, "expense", "Card payment"), ("Northwind Ltd", 285000, "income", "Salary")])
+        self.assertEqual(self.preview(HEADLESS)["transactions"], first)  # remembered for files like it
+
+    def test_unknown_names_ask_and_a_wrong_choice_asks_again(self):
+        data = b"When;How much;Who\n2026-11-01;-12,50;Corner Grocer\n"
+        self.assertEqual(self.preview(data)["choose"]["header"], ["When", "How much", "Who"])
+        self.assertTrue(self.preview(data, {"date": 0, "amount": 2, "payee": 1})["choose"]["failed"])
+        self.assertTrue(self.preview(data, {"date": "x"})["choose"]["failed"])
+        self.assertEqual(self.preview(data, {"date": 0, "amount": 1, "payee": 2})["transactions"][0]["amount"], 1250)
+
     def test_other_files_are_refused(self):
+        for data in (b"just some text", b"\x00\x01\x02"):
+            with self.assertRaises(ApiError):
+                self.preview(data)
         with self.assertRaises(ApiError):
-            bank_import.read_file(b"date,amount\n2026-11-01,12.50\n")
+            self.preview(RABO_HEADER.encode())  # no transactions
+
+    def test_columns_from_the_page(self):
+        api.bank_import_preview(self.conn, None, HEADLESS, {"columns": ['{"date": 0, "amount": 3, "payee": 5}']})
         with self.assertRaises(ApiError):
-            bank_import.read_file(HEADER.encode())  # no transactions
+            api.bank_import_preview(self.conn, None, HEADLESS, {"columns": ["[1, 2]"]})
+
+
+class Amounts(AppTest):
+    def test_bank_amounts(self):
+        for text, expected in [("12,50", 1250), ("-1.234,56", 123456), ("+1234,56", 123456), ("1,234.56", 123456),
+                               ("1234.5", 123450), ("7", 700)]:
+            self.assertEqual(bank_import.cents(text), expected, text)
 
 
 class Suggestions(AppTest):
