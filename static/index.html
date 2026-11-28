@@ -107,7 +107,7 @@
         <button id="bank-import-btn" class="link-btn" data-i18n-title="overview.addTransactionsFromAFile" data-i18n="common.import"></button>
         <button id="csv-btn" class="link-btn" data-i18n-title="overview.downloadTransactionsAsACsv" data-i18n="overview.export"></button>
         <button id="select-btn" class="link-btn" data-i18n="overview.select"></button>
-        <input type="file" id="bank-file" accept=".csv,.txt,.tab,text/csv,text/plain,text/tab-separated-values" hidden>
+        <input type="file" id="bank-file" accept=".csv,.txt,text/csv,text/plain" hidden>
       </div>
       <div class="tx-filters">
         <label class="search">
@@ -566,9 +566,48 @@
     <ul id="bank-list" class="bank-list"></ul>
     <p id="bank-error" class="error"></p>
     <div class="dialog-foot">
+      <button type="button" class="link-btn bank-columns-btn" id="bank-columns" data-i18n="import.otherColumns" hidden></button>
       <button type="button" class="ghost-btn" data-close data-i18n="common.cancel"></button>
       <button type="button" class="primary-btn" id="bank-add" data-i18n="common.add"></button>
     </div>
+  </dialog>
+
+  <dialog id="columns-dialog">
+    <form id="columns-form" novalidate>
+      <div class="dialog-head">
+        <h2 data-i18n="import.whichColumnIsWhich"></h2>
+        <button type="button" class="icon-btn" data-close data-i18n-aria-label="common.close">×</button>
+      </div>
+      <p id="columns-hint" class="muted hint"></p>
+      <div class="fields">
+        <label class="field wide">
+          <span class="label"><span data-i18n="transaction.date"></span> <span class="req" data-i18n-aria-label="common.required">*</span></span>
+          <select class="select" name="date"></select>
+        </label>
+        <label class="field wide">
+          <span class="label"><span data-i18n="common.amount"></span> <span class="req" data-i18n-aria-label="common.required">*</span></span>
+          <select class="select" name="amount"></select>
+        </label>
+        <label class="field wide">
+          <span class="label"><span data-i18n="import.paidToOrReceivedFrom"></span> <span class="req" data-i18n-aria-label="common.required">*</span></span>
+          <select class="select" name="payee"></select>
+        </label>
+        <label class="field wide">
+          <span class="label"><span data-i18n="common.note"></span><span class="optional" data-i18n="common.optional"></span></span>
+          <select class="select" name="description"></select>
+        </label>
+        <label class="field wide">
+          <span class="label"><span data-i18n="import.inOrOut"></span><span class="optional" data-i18n="common.optional"></span></span>
+          <select class="select" name="direction"></select>
+          <span class="muted field-hint" data-i18n="import.inOrOutHint"></span>
+        </label>
+      </div>
+      <p id="columns-error" class="error"></p>
+      <div class="dialog-foot">
+        <button type="button" class="ghost-btn" data-close data-i18n="common.cancel"></button>
+        <button type="submit" class="primary-btn" data-i18n="import.continue"></button>
+      </div>
+    </form>
   </dialog>
 
   <div id="toast" class="toast" popover="manual" hidden></div>

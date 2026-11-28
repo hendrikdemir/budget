@@ -485,6 +485,10 @@ dialog h2 { margin: 0; font-size: 20px; font-weight: 400; }
 
 /* Importing from a bank */
 .bank-hint { margin: -8px 0 12px; font-size: 13px; }
+.bank-columns-btn { margin-right: auto; }
+#bank-dialog .dialog-foot { flex-wrap: wrap; }
+@media (max-width: 640px) { .bank-columns-btn { flex-basis: 100%; text-align: left; } }
+.field-hint { font-size: 12px; }
 .bank-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .bank-row { display: grid; grid-template-columns: 22px 1fr; gap: 10px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 16px; background: var(--input); }
 .bank-row.skipped { opacity: 0.5; }
@@ -741,13 +745,13 @@ dialog h2 { margin: 0; font-size: 20px; font-weight: 400; }
 .starter .error:empty { display: none; }
 
 /* ---- Language in Settings ---- */
-#language-select {
+#language-select, .select {
   width: 100%; height: 40px; padding: 0 40px 0 12px; font: inherit; color: inherit; cursor: pointer;
   -webkit-appearance: none; appearance: none;  /* the browser's own arrow sits against the edge */
   background: var(--input) var(--chevron) right 12px center / 16px no-repeat;
   border: 1px solid var(--border); border-radius: 14px;
 }
-#language-select:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+#language-select:focus-visible, .select:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 @media (max-width: 640px) {
   .fit-income { flex-wrap: wrap; }
   .fit-income .field { flex-basis: 100%; }

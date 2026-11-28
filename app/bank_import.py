@@ -6,15 +6,18 @@ bank?) and `read(rows)`, which turns the rows after the header into transactions
 at the till), `paid_date` when the money left the bank, if that was another day. To support
 another bank, write a reader like IngReader and add it to READERS. A reader may also give
 `parts`: [{category, item, amount}], the budgets by name (BudgetReader, for Budget's own
-exports); preview() turns them into budget lines. Exports without a header row (ABN AMRO's
-TXT) are read by a reader with `fields`, the names to give the columns, and
-`matches_row(first_row)` instead of `matches(header)`.
+exports); preview() turns them into budget lines.
+
+Any other bank's CSV is read by CsvReader: it recognises the date, amount, name and
+description columns by their names and contents (`guess_columns()`), or uses the columns the
+user chose once for files like it (saved per header in the `import_columns` setting).
 
 `preview()` adds suggestions from what's already in Budget: the known payee name and the
 budget it was last booked on, and transactions that look like they were added already.
 """
 import csv
 import io
+import json
 import re
 from datetime import date, timedelta
 
@@ -33,11 +36,6 @@ def cents(text):
     if not whole.isdigit() or (part and not part.isdigit()):
         raise ValueError(text)
     return int(whole) * 100 + int((part + "00")[:2])
-
-
-def negative(text):
-    """Is a signed bank amount like "-12,50" money going out?"""
-    return text.strip().startswith("-")
 
 
 def savings(*texts):
@@ -97,134 +95,6 @@ class IngReader:
         return f"{t[:4]}-{t[4:6]}-{t[6:8]}" if re.fullmatch(r"\d{8}", t) else t
 
 
-class RabobankReader:
-    """Rabobank (Netherlands). Columns: IBAN/BBAN, Munt, BIC, Volgnr, Datum (2026-11-01),
-    Rentedatum, Bedrag (signed: -12,50), Saldo na trn, Tegenrekening IBAN/BBAN, Naam
-    tegenpartij, …, Code (bc for a card payment), …, Omschrijving-1, -2 and -3, …"""
-    name = "Rabobank"
-    columns = ("IBAN/BBAN", "Volgnr", "Datum", "Bedrag", "Naam tegenpartij", "Omschrijving-1")
-
-    def matches(self, header):
-        return all(c in header for c in self.columns)
-
-    def read(self, rows):
-        found = []
-        for row in rows:
-            day = row["Datum"].strip()
-            date.fromisoformat(day)  # a ValueError for anything else
-            name = row["Naam tegenpartij"] or ""
-            notes = " ".join(" ".join((row.get(f"Omschrijving-{i}") or "").split()) for i in (1, 2, 3)).strip()
-            out = negative(row["Bedrag"])
-            card = (row.get("Code") or "").strip().lower() in ("bc", "ba")
-            saved = savings(name, notes)
-            found.append({
-                "date": day,
-                "paid_date": None,
-                "amount": cents(row["Bedrag"]),
-                "kind": ("save" if out else "withdraw") if saved else ("expense" if out else "income"),
-                "payee": "" if saved else tidy_name(name),
-                "description": "" if card else notes,
-            })
-        return found
-
-
-class AbnAmroReader:
-    """ABN AMRO (Netherlands), the TXT export: tab-separated, without a header row. Columns:
-    account, currency, transaction date (20261101), value date, balance before, balance after,
-    amount (signed: -12,50), description. The description holds the payee: "BEA, Apple Pay
-    CORNER GROCER,PAS123 NR:AB12CD, 01.11.26/17:42 AMSTERDAM" for a card payment,
-    "/TRTP/SEPA OVERBOEKING/…/NAME/Oakwood Rentals/REMI/Rent November/…" or "SEPA Overboeking
-    IBAN: … Naam: Oakwood Rentals Omschrijving: Rent November" for a transfer. The same
-    columns with their names as a header row (the Excel export saved as CSV) work too."""
-    name = "ABN AMRO"
-    fields = ("accountNumber", "mutationcode", "transactiondate", "valuedate", "startsaldo", "endsaldo",
-              "amount", "description")
-    LABELS = r"(?:Naam|Omschrijving|Kenmerk|Machtiging|Incassant|IBAN|BIC|Voor|Betalingskenm\.)"
-
-    def matches(self, header):
-        return all(c in header for c in self.fields)
-
-    def matches_row(self, row):
-        return (len(row) >= 8 and re.fullmatch(r"\d{8}", row[2].strip() or "") is not None
-                and re.fullmatch(r"[+-]?[\d.]+(,\d+)?", row[6].strip()) is not None)
-
-    def read(self, rows):
-        found = []
-        for row in rows:
-            booked = IngReader.day(row["transactiondate"])
-            date.fromisoformat(booked)
-            text = " ".join((row["description"] or "").split())
-            out = negative(row["amount"])
-            name, notes, day = "", "", booked
-            if re.match(r"(BEA|GEA|eCom)\b", text):
-                # A card payment says when you paid: "01.11.26/17:42".
-                paid = re.search(r"\b(\d{2})\.(\d{2})\.(\d{2})/\d{2}[.:]\d{2}", text)
-                if paid:
-                    day = f"20{paid[3]}-{paid[2]}-{paid[1]}"
-                    date.fromisoformat(day)
-                shop = re.search(r"([^,]*?),PAS\d*", text)
-                name = shop[1].strip() if shop else ""
-                # Before the shop's name, older exports have the terminal and the time; drop them.
-                parts = r"(?:BEA|GEA|eCom)\b,?|(?:Apple|Google) Pay|NR:\S+|\d{2}\.\d{2}\.\d{2}/\d{2}[.:]\d{2}"
-                name = re.sub(rf"^(?:(?:{parts})\s*)+", "", name)
-            elif text.startswith("/"):
-                name = self.slashed(text, "NAME")
-                notes = self.slashed(text, "REMI")
-            else:
-                name = self.labelled(text, "Naam")
-                notes = self.labelled(text, "Omschrijving")
-                if not name:  # e.g. "ABN AMRO Bank N.V. Basic Package 2,95"
-                    name = re.split(r"\s{2,}|\s+\d", (row["description"] or "").strip())[0]
-            saved = savings(name, notes) or text.lower().startswith(("naar spaar", "van spaar"))
-            found.append({
-                "date": day,
-                "paid_date": booked if booked != day else None,
-                "amount": cents(row["amount"]),
-                "kind": ("save" if out else "withdraw") if saved else ("expense" if out else "income"),
-                "payee": "" if saved else tidy_name(name),
-                "description": notes,
-            })
-        return found
-
-    @staticmethod
-    def slashed(text, field):
-        found = re.search(rf"/{field}/(.*?)(?:/[A-Z]{{3,5}}/|$)", text)
-        return found[1].strip() if found else ""
-
-    def labelled(self, text, label):
-        found = re.search(rf"\b{label}: (.*?)\s*(?=\b{self.LABELS}:|$)", text)
-        return found[1].strip() if found else ""
-
-
-class BunqReader:
-    """bunq. Columns: Date (2026-11-01), Interest Date, Amount (signed, with the decimal comma or
-    point chosen at export), Account, Counterparty, Name, Description."""
-    name = "bunq"
-    columns = ("Date", "Interest Date", "Amount", "Account", "Counterparty", "Name", "Description")
-
-    def matches(self, header):
-        return all(c in header for c in self.columns)
-
-    def read(self, rows):
-        found = []
-        for row in rows:
-            day = row["Date"].strip()[:10]
-            date.fromisoformat(day)
-            name = row["Name"] or ""
-            notes = " ".join((row["Description"] or "").split())
-            out = negative(row["Amount"])
-            saved = savings(name)
-            found.append({
-                "date": day,
-                "paid_date": None,
-                "amount": cents(row["Amount"]),
-                "kind": ("save" if out else "withdraw") if saved else ("expense" if out else "income"),
-                "payee": "" if saved else tidy_name(name),
-                "description": notes,
-            })
-        return found
-
-
 class BudgetReader:
     """Budget's own CSV export (app/export.py): a row per part of a transaction, with the
     budget by name. Rows of one transaction follow each other and share everything but
@@ -264,11 +134,145 @@ class BudgetReader:
         return found
 
 
-READERS = [IngReader(), RabobankReader(), AbnAmroReader(), BunqReader(), BudgetReader()]
+READERS = [IngReader(), BudgetReader()]
+
+
+# Column names (lower case) that banks use, best first.
+NAMES = {
+    "date": ("datum", "date", "boekdatum", "transactiedatum", "boekingsdatum", "booking date", "transaction date",
+             "datum transactie", "uitvoeringsdatum", "completed date", "started date", "valutadatum", "rentedatum",
+             "value date"),
+    "amount": ("bedrag", "amount", "bedrag (eur)", "transactiebedrag", "bedrag eur", "amount (eur)", "mutatie",
+               "bedrag in eur", "value"),
+    "direction": ("af bij", "af/bij", "bij/af", "af-bij", "debet/credit", "credit/debet", "debit/credit", "credit/debit",
+                  "d/c", "c/d", "debet / credit", "credit / debet"),
+    "payee": ("naam tegenpartij", "naam / omschrijving", "naam", "name", "tegenpartij", "counterparty name",
+              "counterparty", "naam tegenrekening", "naam begunstigde", "begunstigde", "payee", "merchant"),
+    "description": ("omschrijving", "mededelingen", "description", "omschrijving-1", "omschrijving 1", "memo",
+                    "notes", "reference", "betalingskenmerk", "remittance information", "details"),
+}
+OUT = {"af", "debet", "debit", "d", "dbit", "out", "uit", "-"}
+IN = {"bij", "credit", "c", "crdt", "in", "+"}
+DATE = re.compile(r"(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T].*)?|(\d{8})|(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d{2})(?: .*)?")
+
+
+def day_first(values):
+    """Do these dates (like 03-11-2026) put the day first? Yes, unless one only works month first."""
+    days = [DATE.fullmatch(v.strip()) for v in values if v.strip()]
+    pairs = [(int(m[5]), int(m[6])) for m in days if m and m[5]]
+    return not any(b > 12 for a, b in pairs) or any(a > 12 for a, b in pairs)
+
+
+def iso_day(text, first=True):
+    """A bank's date as 2026-11-03: 2026-11-03, 20261103, 03-11-2026, 3/11/26 or 03.11.2026 (with a time after it or not)."""
+    m = DATE.fullmatch(text.strip())
+    if not m:
+        raise ValueError(text)
+    if m[1]:
+        y, mo, d = m[1], m[2], m[3]
+    elif m[4]:
+        y, mo, d = m[4][:4], m[4][4:6], m[4][6:]
+    else:
+        d, mo, y = (m[5], m[6], m[7]) if first else (m[6], m[5], m[7])
+        y = "20" + y if len(y) == 2 else y
+    return date(int(y), int(mo), int(d)).isoformat()
+
+
+def is_amount(text):
+    try:
+        cents(text)
+        return True
+    except ValueError:
+        return False
+
+
+def guess_columns(header, rows):
+    """Which column holds the date, amount, direction (af/bij), payee and description, by name and
+    by what's in them: {field: column index or None}. Without a header, by what's in them only."""
+    names = [" ".join((h or "").lower().split()) for h in header]
+    values = [[(r[i] if i < len(r) else "") or "" for r in rows[:50]] for i in range(len(header))]
+    filled = [[v for v in col if v.strip()] for col in values]
+
+    def fits(i, field):
+        col = filled[i]
+        if not col:
+            return False
+        if field == "date":
+            return all(DATE.fullmatch(v.strip()) for v in col)
+        if field == "amount":
+            return all(is_amount(v) for v in col) and any(re.search(r"[.,]\d{2}$", v.strip()) for v in col)
+        if field == "direction":
+            return {v.strip().lower() for v in col} <= OUT | IN
+        return any(re.search(r"[^\W\d_]{2}", v) for v in col)  # payee and description: words
+
+    found, used = {}, set()
+    for field in ("date", "amount", "direction", "payee", "description"):
+        found[field] = None
+        ranked = sorted((NAMES[field].index(n), i) for i, n in enumerate(names) if n in NAMES[field])
+        for _, i in ranked:
+            if i not in used and fits(i, field):
+                found[field] = i
+                used.add(i)
+                break
+    if found["date"] is None:  # no header, or names we don't know: the first column with dates
+        found["date"] = next((i for i in range(len(header)) if i not in used and fits(i, "date")), None)
+        used.add(found["date"])
+    if found["amount"] is None:
+        found["amount"] = next((i for i in range(len(header)) if i not in used and fits(i, "amount")), None)
+        used.add(found["amount"])
+    if found["direction"] is None:
+        found["direction"] = next((i for i in range(len(header)) if i not in used and fits(i, "direction")), None)
+    return found
+
+
+class CsvReader:
+    """Any bank's CSV, with the columns found by guess_columns() or chosen by the user:
+    {date, amount, direction (optional: af/bij, debit/credit), payee, description (optional)}."""
+    name = None  # the page names the file instead
+
+    def __init__(self, columns):
+        self.columns = columns
+
+    def read(self, rows):
+        c = self.columns
+        cell = lambda row, field: (row[c[field]] if c.get(field) is not None and c[field] < len(row) else "") or ""  # noqa: E731
+        rows = [r for r in rows if any((v or "").strip() for v in r)]
+        first = day_first([cell(r, "date") for r in rows])
+        found = []
+        for row in rows:
+            amount = cell(row, "amount")
+            if c.get("direction") is not None:
+                way = cell(row, "direction").strip().lower()
+                if way not in OUT | IN:
+                    raise ValueError(way)
+                out = way in OUT
+            else:
+                out = amount.strip().startswith("-")
+            notes = " ".join(cell(row, "description").split())
+            name = " ".join(cell(row, "payee").split()) or notes
+            saved = savings(name, notes)
+            found.append({
+                "date": iso_day(cell(row, "date"), first),
+                "paid_date": None,
+                "amount": cents(amount),
+                "kind": ("save" if out else "withdraw") if saved else ("expense" if out else "income"),
+                "payee": "" if saved else tidy_name(name),
+                "description": "" if notes == name else notes,
+            })
+        return [t for t in found if t["amount"]]
 
 
 def read_file(data):
     """The bank and transactions in an exported file (bytes)."""
+    return read_columns(data)[:2]
+
+
+def read_columns(data, columns=None, saved=None):
+    """The bank (None for a CSV read by CsvReader), the transactions in an exported file (bytes),
+    and for CsvReader the columns it used, to choose others. A file from a bank without its own
+    reader is read with `columns` (the user's choice), the columns saved for files like it
+    (`saved`: {header: columns}), or the columns recognised in it. When it's not clear which
+    column is which, it raises NeedColumns so the page can ask."""
     if isinstance(data, bytes):
         try:
             text = data.decode("utf-8-sig")
@@ -277,40 +281,86 @@ def read_file(data):
     else:
         text = data
     sample = text[:2000]
-    line = sample.split("\n", 1)[0]
-    if line.count("\t") >= 3:  # ABN AMRO's TXT (its descriptions and amounts have commas)
+    if sample.split("\n", 1)[0].count("\t") >= 2:
         delimiter = "\t"
     else:
         delimiter = ";" if sample.count(";") > sample.count(",") else ","
-    first = next(csv.reader(io.StringIO(text), delimiter=delimiter), [])
-    headless = next((r for r in READERS if hasattr(r, "matches_row") and r.matches_row(first)), None)
-    if headless:
-        rows = list(csv.DictReader(io.StringIO(text), fieldnames=headless.fields, delimiter=delimiter))
-        header = headless.fields
-    else:
-        rows = list(csv.DictReader(io.StringIO(text), delimiter=delimiter))
-        header = rows[0].keys() if rows else first
-    reader = headless or next((r for r in READERS if r.matches(list(header))), None)
+    rows = list(csv.DictReader(io.StringIO(text), delimiter=delimiter))
+    header = rows[0].keys() if rows else next(csv.reader(io.StringIO(text), delimiter=delimiter), [])
+    reader = next((r for r in READERS if r.matches(list(header))), None)
     if not reader:
-        names = ", ".join(r.name for r in READERS)
-        raise ApiError("errors.importUnknownBank", names=names)
+        return read_any(text, delimiter, columns, saved or {})
     try:
         transactions = reader.read(rows)
     except (KeyError, ValueError, TypeError):
         raise ApiError("errors.importUnreadable", bank=reader.name)
     if not transactions:
         raise ApiError("errors.importEmpty")
-    return reader.name, transactions
+    return reader.name, transactions, None
 
+
+class NeedColumns(Exception):
+    """The page should ask which column is which: the file's columns, a few rows, and the guess."""
+    def __init__(self, key, header, rows, guess, failed=False):
+        super().__init__(key)
+        self.info = {"key": key, "header": header, "rows": rows[:3], "guess": guess, "failed": failed}
+
+
+def read_any(text, delimiter, columns, saved):
+    table = [r for r in csv.reader(io.StringIO(text), delimiter=delimiter) if any(v.strip() for v in r)]
+    if not table or max(len(r) for r in table) < 2:
+        raise ApiError("errors.importUnknownFile")
+    width = max(len(r) for r in table)
+    first = table[0]
+    # A header names its columns; a file without one starts with a transaction (a date in it).
+    headless = any(DATE.fullmatch(v.strip()) for v in first) and any(is_amount(v) for v in first)
+    header = [f"{i + 1}" for i in range(width)] if headless else [h.strip() for h in first] + [""] * (width - len(first))
+    rows = table if headless else table[1:]
+    if not rows:
+        raise ApiError("errors.importEmpty")
+    key = f"{width} columns" if headless else "|".join(header)
+    guess = guess_columns(header if not headless else [""] * width, rows)
+    chosen = columns or saved.get(key)
+    if not chosen:
+        # Without names, columns can look alike (a balance and an amount): always ask once.
+        if headless or guess["date"] is None or guess["amount"] is None or (guess["payee"] is None and guess["description"] is None):
+            raise NeedColumns(key, None if headless else header, rows, guess)
+        chosen = guess
+    try:
+        chosen = {f: (int(chosen[f]) if chosen.get(f) not in (None, "") else None) for f in NAMES}
+    except (ValueError, TypeError):
+        chosen = {f: None for f in NAMES}
+    if chosen["date"] is None or chosen["amount"] is None or any(i is not None and not 0 <= i < width for i in chosen.values()):
+        raise NeedColumns(key, None if headless else header, rows, guess, failed=True)
+    try:
+        transactions = CsvReader(chosen).read(rows)
+    except (ValueError, TypeError):
+        raise NeedColumns(key, None if headless else header, rows, guess, failed=True)
+    if not transactions:
+        raise ApiError("errors.importEmpty")
+    return None, transactions, {"key": key, "header": None if headless else header, "rows": rows[:3], "guess": chosen,
+                                "failed": False}
 
 def simple(name):
     """Name without numbers or punctuation, to compare payees: "Corner Grocer 0042" -> "corner grocer"."""
     return " ".join(re.sub(r"[^a-z ]", " ", name.lower()).split())
 
 
-def preview(conn, data, known_payees):
-    """The transactions in a bank file, with suggestions, and the budget lines to choose from."""
-    bank, found = read_file(data)
+def preview(conn, data, known_payees, columns=None):
+    """The transactions in a bank file, with suggestions, and the budget lines to choose from. For
+    a CSV from a bank without its own reader, `columns` are the user's choice of which column is
+    which (remembered for files with the same columns), and `choose` the columns used, to choose
+    others; when they can't be recognised, only `choose` is returned, for the page to ask."""
+    row = conn.execute("SELECT value FROM settings WHERE key = 'import_columns'").fetchone()
+    saved = json.loads(row["value"]) if row else {}
+    try:
+        bank, found, choose = read_columns(data, columns, saved)
+    except NeedColumns as e:
+        return {"choose": e.info}
+    if columns and choose:
+        saved[choose["key"]] = choose["guess"]
+        conn.execute("INSERT INTO settings (key, value) VALUES ('import_columns', ?) "
+                     "ON CONFLICT(key) DO UPDATE SET value = excluded.value", (json.dumps(saved),))
 
     # The payee as you named it before, and the budget it was last booked on.
     known = [(simple(p["name"]), p) for p in known_payees if simple(p["name"])]
@@ -368,4 +418,4 @@ def preview(conn, data, known_payees):
         if t.get("line") not in lines:
             t["line"] = None
     ordered = sorted(lines.values(), key=lambda l: (l.get("group") or l["label"], "group" in l, l["label"]))
-    return {"bank": bank, "transactions": found, "lines": ordered}
+    return {"bank": bank, "transactions": found, "lines": ordered, "choose": choose}
