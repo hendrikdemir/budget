@@ -273,6 +273,7 @@ h1 { font-size: 21px; font-weight: 400; margin: 0; }
 .balance-action { color: var(--accent); font-size: 14px; font-weight: 500; }
 .leftover-hint { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; margin-top: 6px; font-size: 13px; color: var(--muted); }
 .leftover-hint:empty { display: none; }
+.leftover-hint .hint-actions { display: flex; flex-wrap: wrap; gap: 0 14px; }
 
 /* ---- Transactions ---- */
 .tx-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 8px; }

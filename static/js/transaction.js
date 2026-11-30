@@ -144,20 +144,37 @@ function renderImpact() {
 }
 
 // What part of the month's unspent budget can go to savings: next month is covered first.
+// Taking money out, it's what next month still needs from savings, as in "Ready for next month?".
 async function renderLeftoverHint() {
-  if (!dialogData || kind !== "save") return setHtml($("#leftover-hint"), html``);
+  if (!dialogData || (kind !== "save" && kind !== "withdraw")) return setHtml($("#leftover-hint"), html``);
   const ym = form.date.value.slice(0, 7);
   const o = (await monthData(ym, editing?.id)).outlook;
+  if (kind === "withdraw") return renderNeededHint(o);
   const saveable = o.balance === null ? o.rest : o.saveable;
   const parts = [th("transaction.unspentBudgetInThatIsnt", { month: monthName(ym), amount: money(o.unspent) })];
   if (o.saved) parts.push(t("transaction.alreadySaved", { amount: money(o.saved) }));
   if (o.keep_for_next) parts.push(t("transaction.isNeededFor", { amount: money(o.keep_for_next), month: monthOnly(o.next, "long") }));
   setHtml($("#leftover-hint"), html`
     <span>${join(parts, " · ")}</span>
-    ${saveable > 0 ? html`<button type="button" class="link-btn" id="use-leftover" data-amount="${saveable}">${t("transaction.use", { amount: money(saveable) })}</button>` : ""}`);
+    ${saveable > 0 ? html`<button type="button" class="link-btn use-amount" data-amount="${saveable}">${t("transaction.use", { amount: money(saveable) })}</button>` : ""}`);
 }
+// Both amounts when this month's budget isn't all spent yet: what's short if the rest stays
+// unspent, and what's short if it's spent too.
+function renderNeededHint(o) {
+  if (o.balance === null || o.too_early || !(o.short_if_spent > 0)) return setHtml($("#leftover-hint"), html``);
+  const next = monthOnly(o.next, "long"), thisMonth = monthOnly(o.month, "long");
+  const both = o.when === "current" && o.short > 0 && o.short_if_spent > o.short;
+  const text = o.short > 0
+    ? th("transaction.neededFromSavingsFor", { month: next, amount: money(o.short) })
+    : th("transaction.onlyNeededIfYouSpend", { month: thisMonth, amount: money(o.short_if_spent), next });
+  const amounts = both ? [o.short, o.short_if_spent] : [o.short || o.short_if_spent];
+  setHtml($("#leftover-hint"), html`
+    <span>${text}${both ? html` ${th("transaction.orIfYouSpendTheRest", { month: thisMonth, amount: money(o.short_if_spent) })}` : ""}</span>
+    <span class="hint-actions">${amounts.map((amount) => html`<button type="button" class="link-btn use-amount" data-amount="${amount}">${t("transaction.use", { amount: money(amount) })}</button>`)}</span>`);
+}
+
 $("#leftover-hint").onclick = (e) => {
-  const btn = e.target.closest("#use-leftover");
+  const btn = e.target.closest(".use-amount");
   if (!btn) return;
   form.amount.value = inputAmount(Number(btn.dataset.amount));
   clearError("amount");
