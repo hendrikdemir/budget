@@ -38,6 +38,17 @@ class ReadyForNextMonth(AppTest):
         self.add(10000, "2026-11-20", kind="income", payee="Employer")
         self.assertEqual(self.ready()["expected_income"], 20000)
 
+    def test_planned_costs_still_to_pay_this_month_count(self):
+        self.plan("expense", 30000, "2026-11", "2026-11", name="Tuition")
+        o = self.ready()
+        self.assertEqual((o["expected_costs"], o["short"]), (30000, 80000))
+
+    def test_spending_outside_the_budgets_pays_planned_costs(self):
+        self.plan("expense", 30000, "2026-11", "2026-11", name="Tuition")
+        self.add(20000, "2026-11-20", payee="University")  # outside any budget
+        o = self.ready()
+        self.assertEqual((o["balance"], o["expected_costs"], o["short"]), (30000, 10000, 80000))
+
     def test_bills_paid_before_the_month_lower_what_it_needs(self):
         self.add(20000, "2026-12-01", f"c{self.living}", paid_date="2026-11-27")
         o = self.ready()
@@ -79,6 +90,17 @@ class Projection(AppTest):
     def test_income_still_expected_this_month_counts_now(self):
         first = outlook.projection(self.conn)["rows"][0]
         self.assertEqual(first["income"], 150000)
+
+    def test_planned_costs_this_month_count_now(self):
+        before = outlook.projection(self.conn)["rows"][0]
+        api.save_plan(self.conn, None, {"kind": "expense", "name": "Tuition", "amount": 53880,
+                                        "start_month": "2026-11", "end_month": "2027-05", "every_months": 2}, None)
+        rows = outlook.projection(self.conn)["rows"]
+        self.assertEqual((rows[0]["planned"], rows[0]["result"], rows[0]["savings"]),
+                         (53880, before["result"] - 53880, before["savings"] - 53880))
+        self.add(53880, "2026-11-10", payee="University")  # paid: counted once, not twice
+        paid = outlook.projection(self.conn)["rows"]
+        self.assertEqual([(r["planned"], r["savings"]) for r in paid], [(r["planned"], r["savings"]) for r in rows])
 
     def test_hidden_without_starting_balances(self):
         self.conn.execute("DELETE FROM settings WHERE key LIKE 'savings_%'")

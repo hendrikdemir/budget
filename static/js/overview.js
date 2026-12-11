@@ -123,6 +123,7 @@ function renderResult() {
   const awaiting = o.expected_income > 0 || o.no_income_yet;
   const rows = [row(o.when === "past" ? t("overview.bankBalanceOn", { date: shortDate(o.end) }) : t("overview.bankBalanceToday"), money(o.balance))];
   if (o.expected_income) rows.push(row(t("overview.incomeStillExpected"), money(o.expected_income), "", t("overview.fromYourOutlookPlans", { month: thisName })));
+  if (o.expected_costs) rows.push(row(t("overview.plannedCostsStillToPay"), `− ${money(o.expected_costs)}`, "", t("overview.fromYourOutlookPlans", { month: thisName })));
   if (o.rest > 0) {
     const split = awaiting ? t("overview.canStillBeSpent")
       : o.keep_for_next && o.saveable ? t("overview.forForSavings", { next: money(o.keep_for_next), month: nextName, saveable: money(o.saveable) })

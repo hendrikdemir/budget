@@ -5,10 +5,12 @@ Next month's budget (minus what's already paid in advance) should be in the bank
 month doesn't need is savings. A shortfall beyond that has to come from savings. During
 a month, the income its plans still expect counts too: it isn't in the bank yet, so a
 shortfall is only a forecast until the income is in. The overview only brings it up in a
-month's last week; before that it's too early to say.
+month's last week; before that it's too early to say. Likewise, the month's planned costs
+that haven't been paid yet (beyond what was spent outside the budgets) still leave the bank.
 
 The projection starts from all money in the bank and savings today plus the income still
-expected this month (assuming the rest of this month's budget is spent). Each coming month adds expected income (plans) and
+expected this month, minus its planned costs still to pay (assuming the rest of this month's
+budget is spent). Each coming month adds expected income (plans) and
 subtracts its budgets and planned expenses. Expected savings = the savings once the month is
 settled: what's left in the bank after next month's budget is set aside goes to savings (or a
 shortfall comes from it). Free to spend = what's above the buffer in that month and every later
@@ -44,6 +46,12 @@ def income_to_come(conn, month, data):
     return max(0, planned_in(plans(conn), "income", month) - data["totals"]["income"])
 
 
+def costs_to_come(conn, month, data):
+    """Planned costs of a month not yet paid: its plans' costs beyond what `data` (from
+    month_data) already spent outside the budgets, where they're paid from."""
+    return max(0, planned_in(plans(conn), "expense", month) - data["totals"]["outside"])
+
+
 def month_outlook(conn, month, data):
     """Whether the bank will hold next month's budget on the 1st, for `month` with its
     `data` (from month_data)."""
@@ -60,11 +68,13 @@ def month_outlook(conn, month, data):
     if balance is None:
         return result
     expected = income_to_come(conn, month, data) if when == "current" else 0
-    available = balance + expected
+    costs = costs_to_come(conn, month, data) if when == "current" else 0
+    available = balance + expected - costs
     needed, without_rest = result["needed"], available - rest  # the balance includes the unspent budget
     result.update(
         balance=balance,
         expected_income=expected,
+        expected_costs=costs,
         no_income_yet=when == "current" and not expected and not data["totals"]["income"],
         keep_for_next=min(rest, max(0, needed - without_rest)),  # part of the leftover next month needs
         saveable=max(0, min(rest, available - needed)),         # part of the leftover that can be saved
@@ -158,17 +168,18 @@ def projection(conn):
 
     current = month_data(conn, now)
     to_come = income_to_come(conn, now, current)
-    total = bank + savings - current["leftover"]["rest"] + to_come
+    costs = costs_to_come(conn, now, current)
+    total = bank + savings - current["leftover"]["rest"] + to_come - costs
     rows = []
     for k, month in enumerate(months[:HORIZON + 1]):
         row = {"month": month, "now": k == 0}
         if k == 0:
             # What this month costs if the rest of its budgets is spent; "planned" is what
-            # was spent outside them.
+            # was spent outside them, or the planned costs if more.
             totals = current["totals"]
             left = sum(max(0, l["available"] - l["spent"]) for g in current["groups"] for l in g["lines"] if l["budget"] is not None)
-            row.update(income=totals["income"] + to_come, budget=totals["budget"], planned=totals["outside"],
-                       result=totals["income"] + to_come - totals["spent"] - left)
+            row.update(income=totals["income"] + to_come, budget=totals["budget"], planned=totals["outside"] + costs,
+                       result=totals["income"] + to_come - totals["spent"] - costs - left)
         else:
             row.update(income=planned_in(all_plans, "income", month),
                        budget=needs["budget"] if month == following else budget_of[month],
