@@ -9,7 +9,7 @@ import { t as T } from "./i18n.js";
 import { load } from "./overview.js";
 import { $, api, once, toast } from "./ui.js";
 
-const KINDS = { expense: T("common.expense"), income: T("common.income"), save: T("common.toSavings"), withdraw: T("common.fromSavings") };
+const KINDS = { expense: T("common.expense"), income: T("common.income"), save: T("common.toSavings"), withdraw: T("common.fromSavings"), advance: T("common.advance") };
 let rows = []; // [{ t, include, budget (combobox) }]
 
 let file = null; // { name, data }: the chosen file, to read again with other columns
@@ -85,7 +85,18 @@ $("#bank-columns").onclick = () => {
 
 const weekday = (iso) => cap(new Date(`${iso}T00:00`).toLocaleDateString(DATE_LOCALE, { weekday: "short" }));
 
-function open({ bank, transactions, lines }) {
+// What a transaction can be booked on: a budget; money going out can be an advance (money you
+// get back, line "advance"), money coming in can pay an open advance back (line "a<id>").
+function lineOptions(t, lines, advances) {
+  if (t.kind === "expense") return [{ value: "advance", label: T("import.advanceOption") }, ...lines];
+  const repays = advances.map((a) => ({
+    value: `a${a.id}`, label: `${a.payee} · ${shortDate(a.date)} · ${money(a.open)}`, group: T("import.paysBackGroup"),
+    display: T("import.paysBack", { payee: a.payee }),
+  }));
+  return [...repays, ...lines];
+}
+
+function open({ bank, transactions, lines, advances }) {
   const duplicates = transactions.filter((t) => t.duplicate).length;
   $("#bank-title").textContent = T("import.title", { count: transactions.length, bank: bank || file.name });
   $("#bank-columns").hidden = !choose;
@@ -94,6 +105,7 @@ function open({ bank, transactions, lines }) {
   // Everything here comes from the file: html`…` keeps it text, whatever a payee is called.
   setHtml($("#bank-list"), html`${transactions.map((t, i) => {
     const transfer = t.kind === "save" || t.kind === "withdraw";
+    const noLine = transfer || t.kind === "advance";
     const sign = t.kind === "income" || t.kind === "withdraw" ? "+ " : "";
     return html`<li class="bank-row" data-i="${i}">
       <label class="bank-include" aria-label="${T("import.addThisTransaction")}"><input type="checkbox" ${t.duplicate ? "" : "checked"}></label>
@@ -106,7 +118,7 @@ function open({ bank, transactions, lines }) {
         <div class="bank-fields ${transfer ? "transfer" : ""}">
           ${transfer ? "" : html`<input class="bank-payee" value="${t.payee}" placeholder="${t.kind === "income" ? T("common.receivedFrom") : T("common.paidTo")}" aria-label="${t.kind === "income" ? T("common.receivedFrom") : T("common.paidTo")}">`}
           <input class="bank-note" value="${t.description}" placeholder="${T("import.noteOptional")}" aria-label="${T("common.note")}">
-          ${transfer ? "" : t.splits ? html`<span class="bank-split" title="${T("import.splitOverBudgetsYouCan")}">${
+          ${noLine ? "" : t.splits ? html`<span class="bank-split" title="${T("import.splitOverBudgetsYouCan")}">${
             t.splits.map((p, n) => html`${n ? html`<br>` : ""}${p.label} <b>${money(p.amount)}</b>`)}</span>`
             : html`<input class="bank-line" placeholder="${T("import.budgetOptional")}" aria-label="${T("common.budget")}">`}
         </div>
@@ -118,7 +130,7 @@ function open({ bank, transactions, lines }) {
   rows = transactions.map((t, i) => {
     const el = $(`#bank-list [data-i="${i}"]`);
     const input = el.querySelector(".bank-line");
-    const budget = input && combobox(input, { options: () => lines, strict: true, empty: T("common.noBudgetWithThatName") });
+    const budget = input && combobox(input, { options: () => lineOptions(t, lines, advances), strict: true, empty: T("common.noBudgetWithThatName") });
     if (t.line) budget.set(t.line);
     return { t, el, budget };
   });

@@ -11,7 +11,7 @@ from .money import ApiError, GENERIC_ERROR, today
 
 # How each kind of transaction changes each account's balance.
 ACCOUNT_EFFECTS = {
-    "bank": {"income": 1, "expense": -1, "save": -1, "withdraw": 1},
+    "bank": {"income": 1, "expense": -1, "save": -1, "withdraw": 1, "advance": -1},
     "savings": {"save": 1, "withdraw": -1},
 }
 

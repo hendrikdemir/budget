@@ -176,7 +176,8 @@
     "today": "Today",
     "transactionCount_one": "{{count}} transaction",
     "transactionCount_other": "{{count}} transactions",
-    "youCanTakeItFrom": "You can take it from your savings once your income is in."
+    "youCanTakeItFrom": "You can take it from your savings once your income is in.",
+    "advance": "Reimbursable"
   },
   "errors": {
     "amountAboveZero": "Enter an amount above zero, like {12.50}.",
@@ -211,7 +212,12 @@
     "planGone": "This plan no longer exists. Reload the page and try again.",
     "repeatRange": "Choose how often it repeats: every 1 to 12 months.",
     "splitsTooHigh": "The budget parts add up to more than the total amount. Lower one of the parts.",
-    "unexpected": "Something unexpected went wrong, so this wasn't saved. Please try again."
+    "unexpected": "Something unexpected went wrong, so this wasn't saved. Please try again.",
+    "advanceRepaidKind": "{{amount}} of this has already been paid back, so it stays reimbursable. To change that, first untick it in the income that paid it back.",
+    "advanceRepaidAmount": "{{amount}} of this has already been paid back. Enter at least that much, or first untick it in the income that paid it back.",
+    "advanceGone": "That reimbursable expense doesn't exist anymore. Untick it and try again.",
+    "advanceOverpaid": "Only {{amount}} is still to get back from {{payee}}. Lower the amount, or untick it.",
+    "repaysTooHigh": "What pays you back and the budget parts add up to more than the amount. Lower one of the parts."
   },
   "guide": {
     "addAnExpense": "Add an expense",
@@ -250,7 +256,8 @@
     "outlook": "The Outlook looks a year ahead: your expected income, your budgets and planned costs like a holiday, and what that means for your savings each month.",
     "ready": "In the last week of the month, Budget checks whether your bank account will hold next month's budgets, counting the income you still expect this month and the planned costs you still have to pay.",
     "startingPoint": "The balance you start from. You don't need to enter older transactions: everything you add from that day on is counted on top of it.",
-    "whatDoesThisMean": "What does this mean?"
+    "whatDoesThisMean": "What does this mean?",
+    "advances": "Reimbursable: an expense for someone else that you get back. It comes off your balance, but doesn't count in your spending or budgets. When the money comes back, tick it with that income: that part doesn't count as income."
   },
   "history": {
     "asOneBudget": "As one budget",
@@ -311,7 +318,10 @@
     "splitOverBudgetsYouCan": "Split over budgets: you can change it after adding",
     "title_one": "Review {{count}} transaction from {{bank}}",
     "title_other": "Review {{count}} transactions from {{bank}}",
-    "whichColumnIsWhich": "Which column is which?"
+    "whichColumnIsWhich": "Which column is which?",
+    "advanceOption": "Reimbursable (you get it back)",
+    "paysBackGroup": "Pays back what you advanced",
+    "paysBack": "Pays back {{payee}}"
   },
   "outlook": {
     "addExpectedIncome": "Add expected income",
@@ -399,7 +409,8 @@
     "whatYouCanTakeOut": "What you can take out that month without your savings dropping below your safety buffer, then or in any later month.",
     "youDontNeedThisIf": "You don't need this if you don't spend the rest of {{month}}'s budget.",
     "yourBankAccountDoesntHold": "Your bank account doesn't hold enough for {{month}}'s budget.",
-    "yourSavingsOnceEachMonths": "Your savings once each month's leftover is moved to savings (or taken from it when your bank account falls short)."
+    "yourSavingsOnceEachMonths": "Your savings once each month's leftover is moved to savings (or taken from it when your bank account falls short).",
+    "plusToGetBack": "Plus {{amount}} to get back"
   },
   "overview": {
     "addExpense": "+ Expense",
@@ -509,7 +520,15 @@
     "whatsLeftMovesToClick": "What's left moves to {{month}}. Click to keep it for savings instead.",
     "yesterday": "Yesterday",
     "youCanMoveThisTo": "You can move this to your savings.",
-    "youllHaveEnoughOnceYour": "You'll have enough once your income is in."
+    "youllHaveEnoughOnceYour": "You'll have enough once your income is in.",
+    "toGetBack": "To get back",
+    "markRepaid": "Paid back",
+    "repays": "Paid back",
+    "repaysAdvance": "Pays back {{payee}}",
+    "advanceRepaid": "paid back",
+    "advancePartlyOpen": "{{amount}} still to get back",
+    "advanceOpen": "to get back",
+    "transfers": "Transfers"
   },
   "settings": {
     "allYourDataInOne": "All your data in one file, to keep safe or to move to another computer.",
@@ -608,7 +627,23 @@
     "thePartsAddUpTo": "The parts add up to {{sum}}, which is more than the {{total}} total. Lower one of the parts.",
     "unspentBudgetInThatIsnt": "Unspent budget in {{month}} that isn't carried over: <b>{{amount}}</b>",
     "use": "Use {{amount}}",
-    "withoutABudget": "{{amount}} without a budget"
+    "withoutABudget": "{{amount}} without a budget",
+    "paysBack": "Pays back what you advanced",
+    "repaidNotIncome": "{{repaid}} pays you back and doesn't count as income. Income: {{income}}.",
+    "advanceExplained": "It comes off your balance, but doesn't count in your spending or budgets. It stays under “To get back” until it's paid back.",
+    "advanceRepaidBy": "{{amount}} paid back by {{payee}} on {{date}}.",
+    "advanceStillOpen": "Still to get back: {{amount}}.",
+    "advanceAllRepaid": "It's all been paid back.",
+    "editAdvance": "Edit reimbursable expense",
+    "newAdvance": "New reimbursable expense",
+    "addAdvance": "Add expense",
+    "addedAdvance": "Added {{amount}} at {{payee}} to get back",
+    "deleteThisAdvance": "Delete this reimbursable expense?",
+    "deletedAdvance": "Deleted reimbursable expense",
+    "allRepaidNotIncome": "It pays you back, so it doesn't count as income.",
+    "deleteRepaidAdvance": "It's removed for good. It has been paid back: that money then counts as income again.",
+    "transfer": "Transfer",
+    "illGetThisBack": "I'll get this back (reimbursable)"
   },
   "updates": {
     "andEarlierVersions_one": "And {{count}} earlier version, see GitHub.",

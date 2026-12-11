@@ -17,6 +17,7 @@ const HELP = {
   buffer: () => t("help.buffer"),
   free: () => t("help.free"),
   outlook: () => t("help.outlook"),
+  advances: () => t("help.advances"),
 };
 
 export const helpTip = (key) =>

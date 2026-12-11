@@ -9,8 +9,8 @@ month's last week; before that it's too early to say. Likewise, the month's plan
 that haven't been paid yet (beyond what was spent outside the budgets) still leave the bank.
 
 The projection starts from all money in the bank and savings today plus the income still
-expected this month, minus its planned costs still to pay (assuming the rest of this month's
-budget is spent). Each coming month adds expected income (plans) and
+expected this month and the advances still to be paid back, minus its planned costs still to
+pay (assuming the rest of this month's budget is spent). Each coming month adds expected income (plans) and
 subtracts its budgets and planned expenses. Expected savings = the savings once the month is
 settled: what's left in the bank after next month's budget is set aside goes to savings (or a
 shortfall comes from it). Free to spend = what's above the buffer in that month and every later
@@ -19,7 +19,7 @@ one; needed later = what's above the buffer now but needed for a dip in a later 
 from datetime import date, timedelta
 
 from .accounts import expected_balance, setting, starting_point
-from .budgets import budget_total, month_data
+from .budgets import budget_total, month_data, open_advances
 from .money import current_month, month_end, next_month, today
 
 HORIZON = 12  # months ahead
@@ -169,7 +169,8 @@ def projection(conn):
     current = month_data(conn, now)
     to_come = income_to_come(conn, now, current)
     costs = costs_to_come(conn, now, current)
-    total = bank + savings - current["leftover"]["rest"] + to_come - costs
+    owed = open_advances(conn)["total"]  # yours, only not back in the bank yet
+    total = bank + savings - current["leftover"]["rest"] + to_come + owed - costs
     rows = []
     for k, month in enumerate(months[:HORIZON + 1]):
         row = {"month": month, "now": k == 0}
@@ -202,7 +203,7 @@ def projection(conn):
     low = min(rows, key=lambda r: r["above"])  # the first of the lowest points
     first_below = next((r["month"] for r in rows if r["above"] < 0), None)
     ready = month_outlook(conn, now, current)  # the same answer as on the overview
-    return {"visible": True, "savings_today": savings, "rows": rows, "buffer": buffer,
+    return {"visible": True, "savings_today": savings, "rows": rows, "buffer": buffer, "owed": owed,
             "next_month": {"month": following, "short": ready["short"], "short_if_spent": ready["short_if_spent"],
                            "awaiting_income": bool(ready["expected_income"] or ready["no_income_yet"])},
             "low_month": low["month"], "low_above": low["above"], "first_below": first_below}

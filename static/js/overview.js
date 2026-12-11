@@ -11,7 +11,7 @@ import { html, join, setHtml } from "./html.js";
 import { t, th } from "./i18n.js";
 
 const T = t, TH = th; // where `t` is a transaction
-import { isSimple, isTransfer, lineBody, splitKey, state, uncategorized } from "./state.js";
+import { isSimple, isTransfer, lineBody, repaid, splitKey, state, uncategorized } from "./state.js";
 import { openTransaction } from "./transaction.js";
 import { $, api, confirmDialog, once, toast } from "./ui.js";
 
@@ -43,9 +43,44 @@ export function setMonth(ym) {
 
 export function render() {
   renderTotals();
+  renderAdvances();
   renderBudgets();
   renderTransactions();
 }
+
+// ---- Advances: money paid for someone else, still to get back ----
+// Of every month, oldest first. Each can be marked paid back: that adds the money coming in.
+function renderAdvances() {
+  const { items, total } = state.data.advances;
+  $("#advances").hidden = !items.length;
+  $("#advances-total").textContent = money(total);
+  setHtml($("#advances-list"), html`${items.map((a) => html`<li class="advance-row" data-id="${a.id}" tabindex="0">
+    <div class="what">
+      <span class="title">${a.payee}</span>
+      <span class="details muted">${join([shortDate(a.date), a.description, a.open < a.amount ? t("common.of", { amount: money(a.amount) }) : ""].filter(Boolean), " · ")}</span>
+    </div>
+    <span class="amount">${money(a.open)}</span>
+    <button type="button" class="link-btn advance-repaid">${t("overview.markRepaid")}</button>
+  </li>`)}`);
+}
+$("#advances-list").onclick = async (e) => {
+  const row = e.target.closest(".advance-row");
+  if (!row) return;
+  const id = Number(row.dataset.id);
+  const advance = state.data.advances.items.find((a) => a.id === id);
+  if (e.target.closest(".advance-repaid")) {
+    return openTransaction(null, "income", { amount: advance.open, date: isoDate(new Date()), repays: [id] });
+  }
+  // The advance itself, to change it: from its month's transactions.
+  const found = (await api(`/api/transactions?month=${advance.date.slice(0, 7)}`)).find((t) => t.id === id);
+  if (found) openTransaction(found);
+};
+$("#advances-list").onkeydown = (e) => {
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches(".advance-row")) {
+    e.preventDefault();
+    e.target.click();
+  }
+};
 
 // ---- Top card: spent, budgets, and spending outside budgets ----
 // A finished month gets a review of how it went instead.
@@ -291,10 +326,11 @@ function matchesFilter(t) {
 
 function matchesSearch(t) {
   const { query, type } = state.search;
-  if (type !== "all" && (isTransfer(t) ? "transfer" : t.kind) !== type) return false;
+  if (type !== "all" && (isTransfer(t) ? "transfer" : t.kind === "advance" ? "expense" : t.kind) !== type) return false;
   // Every word must match: text in the payee, note or budget names, or an amount.
   const text = [t.payee, t.description, ...t.splits.flatMap((s) => [s.category, s.item]),
-    isTransfer(t) ? T("overview.savings") : "", uncategorized(t) > 0 && t.kind === "expense" ? T("common.noBudget") : ""]
+    isTransfer(t) ? T("overview.savings") : "", uncategorized(t) > 0 && t.kind === "expense" ? T("common.noBudget") : "",
+    t.kind === "advance" ? T("common.advance") : "", ...(t.repays || []).flatMap((r) => [T("overview.repays"), r.payee])]
     .filter(Boolean).join(" ").toLowerCase();
   return query.toLowerCase().split(/\s+/).filter(Boolean).every((word) => {
     const amount = parseAmount(word);
@@ -303,9 +339,9 @@ function matchesSearch(t) {
   });
 }
 
-// Spending of the day, plus any income received.
+// Spending of the day, plus any income received (without advances paid back: that isn't income).
 function dayTotal(list) {
-  const total = (kind) => list.filter((t) => t.kind === kind).reduce((sum, t) => sum + t.amount, 0);
+  const total = (kind) => list.filter((t) => t.kind === kind).reduce((sum, t) => sum + t.amount - repaid(t), 0);
   const spent = total("expense"), received = total("income");
   return [spent ? money(spent) : "", received ? `+ ${money(received)}` : ""].filter(Boolean).join(" · ");
 }
@@ -330,12 +366,26 @@ function transactionRow(t) {
       <span class="amount">${t.kind === "save" ? "→" : "←"} ${money(t.amount)}</span>
     </li>`;
   }
-  // Title: who was paid (or who paid); details: the note and which budget(s) it came from or went to.
+  if (t.kind === "advance") {
+    const status = t.open <= 0 ? T("overview.advanceRepaid") : t.open < t.amount ? T("overview.advancePartlyOpen", { amount: money(t.open) }) : T("overview.advanceOpen");
+    const details = [t.description, T("common.advance"), status, t.paid_date ? T("overview.paid", { date: shortDate(t.paid_date) }) : ""].filter(Boolean);
+    return html`<li class="expense advance ${selected}" data-id="${t.id}" tabindex="0">${check}
+      <div class="what">
+        <span class="title">${t.payee}</span>
+        <span class="details muted">${join(details, " · ")}</span>
+      </div>
+      <span class="amount">${money(t.amount)}</span>
+    </li>`;
+  }
+  // Title: who was paid (or who paid); details: the note and which budget(s) it came from or went to,
+  // and for income the advances it paid back.
   const income = t.kind === "income";
   const rest = uncategorized(t);
-  const parts = t.splits.map((s) => html`${s.item || s.category}${t.splits.length > 1 || rest ? ` ${money(s.amount)}` : ""}`);
+  const pieces = t.splits.length + t.repays.length;
+  const parts = t.splits.map((s) => html`${s.item || s.category}${pieces > 1 || rest ? ` ${money(s.amount)}` : ""}`);
   if (income && parts.length) parts[0] = TH("overview.addedTo", { budget: parts[0] });
-  if (rest > 0) parts.push(html`<span class="uncat">${income ? T("common.income") : T("common.noBudget")}${t.splits.length ? ` ${money(rest)}` : ""}</span>`);
+  for (const r of t.repays) parts.push(html`${T("overview.repaysAdvance", { payee: r.payee })}${pieces > 1 || rest ? ` ${money(r.amount)}` : ""}`);
+  if (rest > 0) parts.push(html`<span class="uncat">${income ? T("common.income") : T("common.noBudget")}${pieces ? ` ${money(rest)}` : ""}</span>`);
   const details = [t.payee && t.description ? t.description : "", parts.length ? join(parts, " + ") : "",
     t.paid_date ? T("overview.paid", { date: shortDate(t.paid_date) }) : ""].filter(Boolean);
   return html`<li class="expense ${income ? "income" : ""} ${selected}" data-id="${t.id}" tabindex="0">${check}

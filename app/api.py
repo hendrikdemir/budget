@@ -5,7 +5,7 @@ import re
 
 from . import VERSION, accounts, i18n, backup, bank_import, budgets, export, outlook, updates
 from .budgets import end_budget, has_history_before, is_active, set_budget, target_column, version_at
-from .money import ApiError, GENERIC_ERROR, cents, clean_date, clean_month, clean_name, current_month, previous_month
+from .money import ApiError, GENERIC_ERROR, amount_text, cents, clean_date, clean_month, clean_name, current_month, previous_month
 
 # number_format: "comma" (1.234,56), "point" (1,234.56) or "system" (the way this computer writes numbers).
 # language: "system" (as this computer) or a code from i18n.LANGUAGES. mode: "simple" shows the
@@ -29,6 +29,7 @@ def get_month(conn, _, __, query):
     exclude = int(first(query, "exclude")) if first(query, "exclude") else None
     data = {**budgets.month_data(conn, month, exclude)}  # a copy: month_data's result is shared
     data["outlook"] = outlook.month_outlook(conn, month, data)
+    data["advances"] = budgets.open_advances(conn)  # of every month: what's still to be paid back
     return data
 
 
@@ -37,17 +38,38 @@ def list_transactions(conn, _, __, query):
 
 
 def save_transaction(conn, transaction_id, body, _):
-    """Create (no id) or replace an expense, income or savings transfer. Splits may cover
-    only part of the amount, or none of it: the rest is uncategorized (or unallocated income)."""
-    kind = body.get("kind") if body.get("kind") in ("income", "save", "withdraw") else "expense"
+    """Create (no id) or replace an expense, income, savings transfer or advance (money paid
+    for someone else that you get back). Splits may cover only part of the amount, or none of
+    it: the rest is uncategorized (or unallocated income). Income may pay advances back:
+    `repays`: [{advance_id, amount}]; that part isn't income."""
+    kind = body.get("kind") if body.get("kind") in ("income", "save", "withdraw", "advance") else "expense"
     transfer = kind in ("save", "withdraw")
     day = clean_date(body.get("date"))
     payee = "" if transfer else str(body.get("payee", "")).strip()
     if not payee and not transfer:
         raise ApiError("errors.payerMissing" if kind == "income" else "errors.payeeMissing")
     amount = cents(body.get("amount"))
+    if transaction_id is not None:
+        # What other money already paid back of this advance stays paid back.
+        repaid = conn.execute("SELECT COALESCE(SUM(amount_cents), 0) AS cents FROM reimbursements WHERE advance_id = ?",
+                              (transaction_id,)).fetchone()["cents"]
+        if repaid and kind != "advance":
+            raise ApiError("errors.advanceRepaidKind", amount=amount_text(repaid))
+        if repaid > amount:
+            raise ApiError("errors.advanceRepaidAmount", amount=amount_text(repaid))
+    repays = []
+    for part in (body.get("repays") or []) if kind == "income" else []:
+        advance = conn.execute("SELECT * FROM expenses WHERE id = ? AND kind = 'advance'", (part.get("advance_id"),)).fetchone()
+        if not advance:
+            raise ApiError("errors.advanceGone")
+        part_amount = cents(part.get("amount"))
+        others = conn.execute("SELECT COALESCE(SUM(amount_cents), 0) AS cents FROM reimbursements WHERE advance_id = ? AND expense_id IS NOT ?",
+                              (advance["id"], transaction_id)).fetchone()["cents"]
+        if others + part_amount + sum(a for i, a in repays if i == advance["id"]) > advance["amount_cents"]:
+            raise ApiError("errors.advanceOverpaid", payee=advance["payee"], amount=amount_text(advance["amount_cents"] - others))
+        repays.append((advance["id"], part_amount))
     splits = []
-    for split in [] if transfer else body.get("splits") or []:
+    for split in [] if transfer or kind == "advance" else body.get("splits") or []:
         item_id = split.get("item_id") or None
         if item_id:
             row = conn.execute("SELECT category_id FROM items WHERE id = ?", (item_id,)).fetchone()
@@ -58,6 +80,8 @@ def save_transaction(conn, transaction_id, body, _):
         splits.append((row["category_id"], item_id, cents(split.get("amount"))))
     if sum(s[2] for s in splits) > amount:
         raise ApiError("errors.splitsTooHigh")
+    if sum(s[2] for s in splits) + sum(r[1] for r in repays) > amount:
+        raise ApiError("errors.repaysTooHigh")
     paid_date = clean_date(body["paid_date"]) if body.get("paid_date") else None
     if paid_date == day:
         paid_date = None
@@ -72,9 +96,14 @@ def save_transaction(conn, transaction_id, body, _):
             (*values, transaction_id),
         )
         conn.execute("DELETE FROM splits WHERE expense_id = ?", (transaction_id,))
+        conn.execute("DELETE FROM reimbursements WHERE expense_id = ?", (transaction_id,))
     conn.executemany(
         "INSERT INTO splits (expense_id, category_id, item_id, amount_cents) VALUES (?, ?, ?, ?)",
         [(transaction_id, *s) for s in splits],
+    )
+    conn.executemany(
+        "INSERT INTO reimbursements (expense_id, advance_id, amount_cents) VALUES (?, ?, ?)",
+        [(transaction_id, *r) for r in repays],
     )
     return {"ok": True}
 
@@ -120,15 +149,25 @@ def bank_import_preview(conn, _, body, query):
 
 def bank_import_add(conn, _, body, __):
     """Add the reviewed transactions, all or none. Each may name one budget line for its full
-    amount, or `splits`: [{line, amount}]."""
+    amount, or `splits`: [{line, amount}]. For money going out, the line "advance" makes it an
+    advance (money you get back); for money coming in, "a<id>" pays that advance back (as far as
+    it's still open; the rest is income)."""
     items = body.get("transactions") or []
     for t in items:
+        line = str(t.get("line") or "")
         # One budget line for the full amount, or (from a Budget export) the parts of a split.
-        parts = t.get("splits") or [{"line": t.get("line") or "", "amount": t.get("amount")}]
+        parts = t.get("splits") or [{"line": line, "amount": t.get("amount")}]
         splits = [{"item_id" if p["line"][0] == "i" else "category_id": int(p["line"][1:]), "amount": p.get("amount")}
                   for p in parts if re.fullmatch(r"[ic]\d+", str(p.get("line") or "")) and t.get("kind") in ("expense", "income")]
+        kind, repays = t.get("kind"), []
+        if line == "advance" and kind == "expense":
+            kind = "advance"
+        elif re.fullmatch(r"a\d+", line) and kind == "income":
+            advance = budgets.open_advance(conn, int(line[1:]))
+            if advance:
+                repays = [{"advance_id": advance["id"], "amount": min(advance["open"], cents(t.get("amount")))}]
         try:
-            save_transaction(conn, None, {**t, "splits": splits}, None)
+            save_transaction(conn, None, {**t, "kind": kind, "splits": splits, "repays": repays}, None)
         except ApiError as e:
             if t.get("payee"):
                 raise ApiError("errors.importFailed", payee=t["payee"], date=t.get("date"), error=e)

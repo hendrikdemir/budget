@@ -25,6 +25,11 @@ class ApiError(Exception):
         return translate(self.message, language, **params)
 
 
+def amount_text(cents):
+    """An amount for an error message, e.g. {12.50}: the page writes it the user's way."""
+    return f"{{{cents // 100}.{cents % 100:02d}}}"
+
+
 def clean_name(value):
     name = str(value or "").strip()
     if not name:

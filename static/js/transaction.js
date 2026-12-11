@@ -1,8 +1,10 @@
-// The transaction dialog: add or edit an expense, income or savings transfer. Expenses
-// and income can be split over several budgets; the dialog previews each budget's effect.
+// The transaction dialog: add or edit an expense, income, savings transfer or advance (money
+// paid for someone else that you get back). Expenses and income
+// can be split over several budgets; the dialog previews each budget's effect. Income can pay
+// advances back: that part of it isn't income.
 import { combobox, datePicker } from "./controls.js";
 import {
-  currencySymbol, currentMonth, example, inputAmount, isoDate, money, monthName, monthOnly, parseAmount,
+  currencySymbol, currentMonth, example, inputAmount, isoDate, money, monthName, monthOnly, parseAmount, shortDate,
 } from "./format.js";
 import { html, join, setHtml } from "./html.js";
 import { t, th } from "./i18n.js";
@@ -12,11 +14,79 @@ import { $, api, confirmDialog, once, toast } from "./ui.js";
 
 const form = $("#add-form");
 let editing = null; // the transaction being edited, or null when adding
-let kind = "expense"; // "expense", "income", or a transfer: "save" (to savings) or "withdraw"
+let kind = "expense"; // "expense", "income", "advance", or a transfer: "save" (to savings) or "withdraw"
 let splitMode = false;
 let dialogData = null; // month data for the month of the transaction's date
 
 const isTransferKind = () => kind === "save" || kind === "withdraw";
+
+// ---- Paying advances back (income) ----
+// The advances this income can pay back: those still open, and those it already pays back
+// (with what it pays of them counted as open again). Checked ones are paid back in this order,
+// each as far as the amount goes.
+let repayChoices = []; // [{ id, date, payee, description, open, checked }]
+function setRepayChoices(transaction, preset = []) {
+  const own = transaction?.repays || [];
+  const open = new Map(state.data.advances.items.map((a) => [a.id, { ...a }]));
+  for (const r of own) {
+    const a = open.get(r.advance_id) || { id: r.advance_id, date: r.date, payee: r.payee, description: r.description, open: 0 };
+    open.set(r.advance_id, { ...a, open: a.open + r.amount });
+  }
+  const chosen = new Set([...own.map((r) => r.advance_id), ...preset]);
+  repayChoices = [...open.values()].sort((a, b) => a.date.localeCompare(b.date)).map((a) => ({ ...a, checked: chosen.has(a.id) }));
+  setHtml($("#repays"), html`${repayChoices.map((a) => html`<label class="repay">
+    <input type="checkbox" data-advance="${a.id}" ${a.checked ? "checked" : ""}>
+    <span>${a.payee} <span class="muted">· ${shortDate(a.date)}${a.description ? ` · ${a.description}` : ""}</span></span>
+    <span class="amount">${money(a.open)}</span>
+  </label>`)}`);
+}
+// The parts that pay advances back: [{ advance_id, amount }].
+function repayParts() {
+  if (kind !== "income") return [];
+  let left = parseAmount(form.amount.value) || 0;
+  const parts = [];
+  for (const a of repayChoices) {
+    if (!a.checked || left <= 0) continue;
+    const amount = Math.min(a.open, left);
+    parts.push({ advance_id: a.id, amount });
+    left -= amount;
+  }
+  return parts;
+}
+const repaidTotal = () => repayParts().reduce((sum, p) => sum + p.amount, 0);
+// The amount that counts: for income, without what pays advances back.
+const ownAmount = () => (parseAmount(form.amount.value) || 0) - repaidTotal();
+function renderRepays() {
+  const show = kind === "income" && repayChoices.length > 0;
+  $("#repays-field").hidden = !show;
+  if (!show) return;
+  const repaid = repaidTotal(), own = Math.max(0, ownAmount());
+  $("#repays-hint").textContent = !repaid ? "" : own ? t("transaction.repaidNotIncome", { repaid: money(repaid), income: money(own) })
+    : t("transaction.allRepaidNotIncome");
+  // Money that only pays back has nothing to add to a budget.
+  $("#budget-field").hidden = repaid > 0 && own === 0 && !splitMode;
+}
+$("#repays").addEventListener("change", (e) => {
+  const choice = repayChoices.find((a) => String(a.id) === e.target.dataset.advance);
+  if (!choice) return;
+  choice.checked = e.target.checked;
+  // Paying back only: the amount is what's checked, until the user types one.
+  if (!editing && !amountTyped) {
+    const total = repayChoices.filter((a) => a.checked).reduce((sum, a) => sum + a.open, 0);
+    form.amount.value = total ? inputAmount(total) : "";
+  }
+  updateSplits();
+});
+let amountTyped = false;
+
+// What the advance is, and how much of it has been paid back.
+function renderAdvanceHint() {
+  const parts = [t("transaction.advanceExplained")];
+  const repaid = editing?.kind === "advance" ? editing.repaid_by || [] : [];
+  for (const r of repaid) parts.push(t("transaction.advanceRepaidBy", { amount: money(r.amount), payee: r.payee, date: shortDate(r.date) }));
+  if (repaid.length) parts.push(editing.open > 0 ? t("transaction.advanceStillOpen", { amount: money(editing.open) }) : t("transaction.advanceAllRepaid"));
+  $("#advance-hint").textContent = parts.join(" ");
+}
 
 async function loadDialogMonth() {
   dialogData = await monthData(form.date.value.slice(0, 7));
@@ -73,7 +143,7 @@ function addSplitRow(line = null, amount = "") {
 
 // The parts as [{ line (null = uncategorized), amount (cents; NaN = not filled in) }].
 function currentParts() {
-  const total = parseAmount(form.amount.value);
+  const total = parseAmount(form.amount.value) - repaidTotal();
   if (!splitMode) return [{ line: splitRows()[0].combo.value, amount: total }];
   const parts = splitRows().map((r) => ({ line: r.combo.value, amount: r.querySelector(".split-amount").value.trim() }));
   const filled = parts.reduce((sum, p) => sum + (parseAmount(p.amount) || 0), 0);
@@ -91,7 +161,7 @@ function updateSplits() {
   if ($("#add-split").textContent !== label) $("#add-split").textContent = label;
   // Splitting is one of the features beyond the basics; a transaction that's split already stays editable.
   $("#add-split").hidden = isSimple() && !splitMode;
-  const total = parseAmount(form.amount.value) || 0;
+  const total = ownAmount();
   // The first part whose amount the user hasn't typed follows the rest of the total, so
   // typing the other parts keeps everything adding up.
   const auto = splitMode && splitRows().find((r) => !r.typed);
@@ -103,6 +173,7 @@ function updateSplits() {
   }
   const rest = total - splitRows().reduce((sum, r) => sum + (parseAmount(r.querySelector(".split-amount").value) || 0), 0);
   splitRows().forEach((r) => (r.querySelector(".split-amount").placeholder = rest > 0 ? t("transaction.rest", { amount: inputAmount(rest) }) : t("common.amount")));
+  renderRepays();
   renderImpact();
 }
 
@@ -200,6 +271,7 @@ $("#splits").onclick = (e) => {
   updateSplits();
 };
 form.addEventListener("input", (e) => {
+  if (e.target.name === "amount") amountTyped = true;
   clearError(e.target.name || (e.target.closest(".split") ? "splits" : ""));
   if (e.target.matches(".split-amount")) e.target.closest(".split").typed = true;
   updateSplits();
@@ -223,14 +295,21 @@ function clearError(name) {
 
 // Labels and fields that differ between expenses, income and savings transfers.
 function applyKind() {
-  const income = kind === "income", transfer = isTransferKind();
+  const income = kind === "income", transfer = isTransferKind(), advance = kind === "advance";
   const titles = transfer ? [t("transaction.editTransfer"), t("transaction.newTransfer"), t("transaction.addTransfer")]
-    : income ? [t("transaction.editIncome"), t("transaction.newIncome"), t("transaction.addIncome")] : [t("transaction.editExpense"), t("transaction.newExpense"), t("transaction.addExpense")];
-  document.querySelectorAll("#kind-options button").forEach((b) => b.classList.toggle("active", b.dataset.kind === (transfer ? "transfer" : kind)));
+    : income ? [t("transaction.editIncome"), t("transaction.newIncome"), t("transaction.addIncome")]
+    : advance ? [t("transaction.editAdvance"), t("transaction.newAdvance"), t("transaction.addAdvance")]
+    : [t("transaction.editExpense"), t("transaction.newExpense"), t("transaction.addExpense")];
+  // An advance is an expense you get back: the same choice above, with "I'll get this back" ticked.
+  document.querySelectorAll("#kind-options button").forEach((b) => b.classList.toggle("active", b.dataset.kind === (transfer ? "transfer" : advance ? "expense" : kind)));
+  $("#advance-toggle").hidden = kind !== "expense" && !advance;
+  form.advance.checked = advance;
   document.querySelectorAll("#direction-options button").forEach((b) => b.classList.toggle("active", b.dataset.direction === kind));
   $("#transfer-field").hidden = !transfer;
   $("#payee-field").hidden = transfer;
-  $("#budget-field").hidden = transfer;
+  $("#budget-field").hidden = transfer || advance;
+  $("#advance-field").hidden = !advance;
+  if (advance) renderAdvanceHint();
   renderLeftoverHint();
   $("#expense-title").textContent = editing ? titles[0] : titles[1];
   $("#expense-submit").textContent = editing ? t("transaction.saveChanges") : titles[2];
@@ -241,6 +320,10 @@ function applyKind() {
   clearError("payee");
   updateSplits();
 }
+form.advance.onchange = () => {
+  kind = form.advance.checked ? "advance" : "expense";
+  applyKind();
+};
 $("#kind-options").onclick = (e) => {
   if (!e.target.dataset.kind) return;
   kind = e.target.dataset.kind === "transfer" ? "save" : e.target.dataset.kind;
@@ -253,14 +336,17 @@ $("#direction-options").onclick = (e) => {
 };
 
 // Opens the dialog for `transaction`, or for a new one of `newKind` with optional preset
-// values: { amount (cents), date, description }.
+// values: { amount (cents), date, description, repays (ids of advances it pays back) }.
 export async function openTransaction(transaction = null, newKind = "expense", preset = {}) {
   editing = transaction;
   kind = transaction?.kind || newKind;
   form.reset();
+  amountTyped = false;
   form.querySelectorAll("[data-error]").forEach((el) => clearError(el.dataset.error));
   $("#splits").replaceChildren();
   $("#kind-options").hidden = !!transaction;
+  // An expense can become an advance and back, also while editing.
+  $("#advance-toggle").classList.toggle("keep", kind === "advance");
   $("#expense-delete").hidden = !transaction;
   $("#expense-dialog .currency").textContent = currencySymbol();
 
@@ -281,6 +367,7 @@ export async function openTransaction(transaction = null, newKind = "expense", p
     if (preset.description) form.description.value = preset.description;
   }
   dialogData = await monthData(form.date.value.slice(0, 7));
+  setRepayChoices(transaction, preset.repays || []);
 
   // One part covering the whole amount is shown simply; anything else as split parts.
   const splits = transaction?.splits || [];
@@ -303,6 +390,7 @@ form.onsubmit = once(async (e) => {
   const parts = currentParts();
   const transfer = isTransferKind();
   const invalid = [];
+  const repays = repayParts();
   if (!form.amount.value.trim()) invalid.push(["amount", kind === "income" ? t("transaction.enterTheAmountYouReceived") : transfer ? t("transaction.enterTheAmountToMove") : t("transaction.enterTheAmountYouPaid")]);
   else if (!(total > 0)) invalid.push(["amount", t("common.enterAnAmountAboveZero", { example: example("12.50") })]);
   if (!payee.value && !transfer) invalid.push(["payee", kind === "income" ? t("transaction.enterWhoPaidYou") : t("transaction.enterWhoYouPaid")]);
@@ -310,7 +398,7 @@ form.onsubmit = once(async (e) => {
     const sum = parts.reduce((s, p) => s + (p.amount || 0), 0);
     if (parts.some((p) => Number.isNaN(p.amount))) invalid.push(["splits", t("transaction.enterAnAmountForEach")]);
     else if (parts.some((p) => !(p.amount > 0))) invalid.push(["splits", t("transaction.eachPartNeedsAnAmount")]);
-    else if (sum > total) invalid.push(["splits", t("transaction.thePartsAddUpTo", { sum: money(sum), total: money(total) })]);
+    else if (sum > ownAmount()) invalid.push(["splits", t("transaction.thePartsAddUpTo", { sum: money(sum), total: money(ownAmount()) })]);
   }
   if (invalid.length) {
     invalid.forEach(([name, message]) => showError(name, message));
@@ -321,7 +409,8 @@ form.onsubmit = once(async (e) => {
   const body = {
     kind, date: form.date.value, paid_date: form.paid_date.value || null, amount: total, payee: payee.value, description: form.description.value,
     // Parts without a budget stay uncategorized: whatever the splits don't cover.
-    splits: transfer ? [] : parts.filter((p) => p.line).map((p) => ({ ...lineBody(p.line), amount: p.amount })),
+    splits: transfer || kind === "advance" ? [] : parts.filter((p) => p.line).map((p) => ({ ...lineBody(p.line), amount: p.amount })),
+    repays,
   };
   if (editing) await api(`/api/transactions/${editing.id}`, { method: "PUT", body });
   else await api("/api/transactions", { method: "POST", body });
@@ -329,16 +418,20 @@ form.onsubmit = once(async (e) => {
   const params = { amount: money(total), payee: payee.value };
   toast(editing ? t("transaction.changesSaved")
     : transfer ? (kind === "save" ? t("transaction.movedToSavings", params) : t("transaction.movedFromSavings", params))
-    : kind === "income" ? t("transaction.addedFrom", params) : t("transaction.addedAt", params));
+    : kind === "income" ? t("transaction.addedFrom", params) : kind === "advance" ? t("transaction.addedAdvance", params) : t("transaction.addedAt", params));
   state.month = form.date.value.slice(0, 7);
   load();
 });
 
 $("#expense-delete").onclick = once(async () => {
   const [title, done] = isTransfer(editing) ? [t("transaction.deleteThisTransfer"), t("transaction.deletedTransfer")]
-    : editing.kind === "income" ? [t("transaction.deleteThisIncome"), t("transaction.deletedIncome")] : [t("transaction.deleteThisExpense"), t("transaction.deletedExpense")];
+    : editing.kind === "income" ? [t("transaction.deleteThisIncome"), t("transaction.deletedIncome")]
+    : editing.kind === "advance" ? [t("transaction.deleteThisAdvance"), t("transaction.deletedAdvance")]
+    : [t("transaction.deleteThisExpense"), t("transaction.deletedExpense")];
+  // An advance that was paid back: what paid it back counts as income again.
+  const repaidBack = editing.kind === "advance" && editing.repaid_by?.length;
   if (!(await confirmDialog({
-    title, message: t("transaction.itsRemovedForGoodYour"),
+    title, message: repaidBack ? t("transaction.deleteRepaidAdvance") : t("transaction.itsRemovedForGoodYour"),
     confirm: t("common.delete"), danger: true,
   }))) return;
   await api(`/api/transactions/${editing.id}`, { method: "DELETE" });

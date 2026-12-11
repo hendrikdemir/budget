@@ -176,7 +176,8 @@
     "today": "Vandaag",
     "transactionCount_one": "{{count}} transactie",
     "transactionCount_other": "{{count}} transacties",
-    "youCanTakeItFrom": "Je kunt het van je spaarrekening halen zodra je inkomen binnen is."
+    "youCanTakeItFrom": "Je kunt het van je spaarrekening halen zodra je inkomen binnen is.",
+    "advance": "Voorgeschoten"
   },
   "errors": {
     "amountAboveZero": "Vul een bedrag boven nul in, zoals {12.50}.",
@@ -211,7 +212,12 @@
     "planGone": "Dit plan bestaat niet meer. Laad de pagina opnieuw en probeer het nog eens.",
     "repeatRange": "Kies hoe vaak het terugkomt: elke 1 tot 12 maanden.",
     "splitsTooHigh": "De delen zijn samen meer dan het totaalbedrag. Verlaag een van de delen.",
-    "unexpected": "Er ging iets onverwachts mis, dus dit is niet bewaard. Probeer het opnieuw."
+    "unexpected": "Er ging iets onverwachts mis, dus dit is niet bewaard. Probeer het opnieuw.",
+    "advanceRepaidKind": "Hiervan is al {{amount}} terugbetaald, dus het blijft voorgeschoten. Vink het eerst uit bij het inkomen dat het terugbetaalde als je dat wilt veranderen.",
+    "advanceRepaidAmount": "Hiervan is al {{amount}} terugbetaald. Vul minstens dat bedrag in, of vink het eerst uit bij het inkomen dat het terugbetaalde.",
+    "advanceGone": "Dat voorgeschoten bedrag bestaat niet meer. Vink het uit en probeer het opnieuw.",
+    "advanceOverpaid": "Van {{payee}} is nog maar {{amount}} terug te krijgen. Verlaag het bedrag, of vink het uit.",
+    "repaysTooHigh": "De terugbetaling en de budgetdelen zijn samen meer dan het bedrag. Verlaag een van de delen."
   },
   "guide": {
     "addAnExpense": "Uitgave toevoegen",
@@ -250,7 +256,8 @@
     "outlook": "De Vooruitblik kijkt een jaar vooruit: je verwachte inkomen, je budgetten en geplande kosten zoals een vakantie, en wat dat elke maand betekent voor je spaargeld.",
     "ready": "In de laatste week van de maand kijkt Budget of er genoeg op je betaalrekening staat voor de budgetten van volgende maand, met het inkomen dat je deze maand nog verwacht en de geplande kosten die je nog moet betalen.",
     "startingPoint": "Het saldo waar je mee begint. Oudere transacties hoef je niet in te voeren: alles wat je vanaf die dag toevoegt, telt erbij op.",
-    "whatDoesThisMean": "Wat betekent dit?"
+    "whatDoesThisMean": "Wat betekent dit?",
+    "advances": "Voorgeschoten: een uitgave voor een ander die je terugkrijgt. Die gaat van je saldo af, maar telt niet mee in je uitgaven of budgetten. Komt het geld terug, vink het dan aan bij dat inkomen: dat deel telt niet als inkomen."
   },
   "history": {
     "asOneBudget": "Als één budget",
@@ -311,7 +318,10 @@
     "splitOverBudgetsYouCan": "Verdeeld over budgetten: je kunt het na het toevoegen wijzigen",
     "title_one": "{{count}} transactie van {{bank}} nakijken",
     "title_other": "{{count}} transacties van {{bank}} nakijken",
-    "whichColumnIsWhich": "Welke kolom is wat?"
+    "whichColumnIsWhich": "Welke kolom is wat?",
+    "advanceOption": "Voorgeschoten (krijg je terug)",
+    "paysBackGroup": "Terugbetaling van voorgeschoten kosten",
+    "paysBack": "Terugbetaling {{payee}}"
   },
   "outlook": {
     "addExpectedIncome": "Verwacht inkomen toevoegen",
@@ -399,7 +409,8 @@
     "whatYouCanTakeOut": "Wat je die maand kunt opnemen zonder dat je spaargeld onder je buffer komt, dan of in een latere maand.",
     "youDontNeedThisIf": "Je hebt dit niet nodig als je de rest van het budget van {{month}} niet uitgeeft.",
     "yourBankAccountDoesntHold": "Er staat niet genoeg op je betaalrekening voor het budget van {{month}}.",
-    "yourSavingsOnceEachMonths": "Je spaargeld als wat elke maand over is naar je spaarrekening gaat (of eraf komt als je betaalrekening tekortkomt)."
+    "yourSavingsOnceEachMonths": "Je spaargeld als wat elke maand over is naar je spaarrekening gaat (of eraf komt als je betaalrekening tekortkomt).",
+    "plusToGetBack": "Plus {{amount}} nog terug te krijgen"
   },
   "overview": {
     "addExpense": "+ Uitgave",
@@ -509,7 +520,15 @@
     "whatsLeftMovesToClick": "Wat over is gaat mee naar {{month}}. Klik om het in plaats daarvan voor je spaargeld te houden.",
     "yesterday": "Gisteren",
     "youCanMoveThisTo": "Je kunt dit naar je spaarrekening zetten.",
-    "youllHaveEnoughOnceYour": "Je hebt genoeg zodra je inkomen binnen is."
+    "youllHaveEnoughOnceYour": "Je hebt genoeg zodra je inkomen binnen is.",
+    "toGetBack": "Nog terug te krijgen",
+    "markRepaid": "Terugbetaald",
+    "repays": "Terugbetaling",
+    "repaysAdvance": "Terugbetaling {{payee}}",
+    "advanceRepaid": "terugbetaald",
+    "advancePartlyOpen": "nog {{amount}} terug te krijgen",
+    "advanceOpen": "nog terug te krijgen",
+    "transfers": "Overboekingen"
   },
   "settings": {
     "allYourDataInOne": "Al je gegevens in één bestand, om veilig te bewaren of naar een andere computer te verhuizen.",
@@ -608,7 +627,23 @@
     "thePartsAddUpTo": "De delen zijn samen {{sum}}, meer dan het totaal van {{total}}. Verlaag een van de delen.",
     "unspentBudgetInThatIsnt": "Niet uitgegeven budget in {{month}} dat niet wordt meegenomen: <b>{{amount}}</b>",
     "use": "{{amount}} gebruiken",
-    "withoutABudget": "{{amount}} zonder budget"
+    "withoutABudget": "{{amount}} zonder budget",
+    "paysBack": "Terugbetaling van voorgeschoten kosten",
+    "repaidNotIncome": "{{repaid}} is een terugbetaling en telt niet als inkomen. Inkomen: {{income}}.",
+    "advanceExplained": "Gaat van je saldo af, maar telt niet mee in je uitgaven of budgetten. Staat bij ‘Nog terug te krijgen’ tot het is terugbetaald.",
+    "advanceRepaidBy": "{{amount}} terugbetaald door {{payee}} op {{date}}.",
+    "advanceStillOpen": "Nog terug te krijgen: {{amount}}.",
+    "advanceAllRepaid": "Het is helemaal terugbetaald.",
+    "editAdvance": "Voorgeschoten uitgave bewerken",
+    "newAdvance": "Nieuwe voorgeschoten uitgave",
+    "addAdvance": "Uitgave toevoegen",
+    "addedAdvance": "{{amount}} bij {{payee}} toegevoegd om terug te krijgen",
+    "deleteThisAdvance": "Deze voorgeschoten uitgave verwijderen?",
+    "deletedAdvance": "Voorgeschoten uitgave verwijderd",
+    "allRepaidNotIncome": "Het is een terugbetaling, dus het telt niet als inkomen.",
+    "deleteRepaidAdvance": "Het wordt definitief verwijderd. Het is al terugbetaald: dat geld telt dan weer als inkomen.",
+    "transfer": "Overboeking",
+    "illGetThisBack": "Dit krijg ik terug (voorgeschoten)"
   },
   "updates": {
     "andEarlierVersions_one": "En {{count}} eerdere versie, zie GitHub.",

@@ -96,6 +96,18 @@ class EveryScreen(PageTest):
             page.wait_for_selector(f"{dialog}:not([open])", state="attached")
         self.import_any_bank(page, where)
         if extended:
+            page.click("#add-btn")
+            page.wait_for_selector("#expense-dialog[open]")
+            page.click("#advance-toggle .check-label")
+            self.check(page, f"{where}, reimbursable expense")
+            page.keyboard.press("Escape")
+            page.wait_for_selector("#expense-dialog:not([open])", state="attached")
+            if page.locator(".advance-repaid").count():  # the demo's open advance, from the 3rd
+                page.locator(".advance-repaid").first.click()
+                page.wait_for_selector("#expense-dialog[open]")
+                self.check(page, f"{where}, paid back")
+                page.keyboard.press("Escape")
+                page.wait_for_selector("#expense-dialog:not([open])", state="attached")
             page.goto(self.url + "#outlook")
             page.wait_for_selector("#outlook-chart svg")
             self.check(page, f"{where}, Outlook")
@@ -246,3 +258,60 @@ class PlansReachTheOverview(PageTest):
         page.click('.tabs a[data-view="overview"]')
         expect(rows).to_contain_text("2,345.00")
         self.assertEqual(self.errors, [])
+
+
+class Advances(PageTest):
+    """Money paid for someone else that you get back: added, paid back with a salary, and from a bank file."""
+
+    @staticmethod
+    def seed():
+        month = date.today().isoformat()[:7]
+        with db.session() as conn:
+            api.set_balance_start(conn, None, {"account": "bank", "amount": 50000, "date": f"{month}-01"}, None)
+            api.save_settings(conn, None, {"mode": "full", "language": "en", "number_format": "point"}, None)
+
+    def test_advance_paid_back_with_the_salary(self):
+        page = self.open()
+        self.assertFalse(page.locator("#advances").is_visible())
+        page.click("#add-btn")
+        page.wait_for_selector("#expense-dialog[open]")
+        page.click("#advance-toggle .check-label")
+        self.assertFalse(page.locator("#budget-field").is_visible())
+        expect(page.locator("#expense-title")).to_have_text("New reimbursable expense")
+        page.fill("#add-form [name=amount]", "41.50")
+        page.fill("#add-form [name=payee]", "Hotel")
+        page.click("#expense-submit")
+        page.wait_for_selector("#expense-dialog:not([open])", state="attached")
+        expect(page.locator("#advances")).to_contain_text("41.50")
+        self.assertIn("0.00", page.locator("#total").inner_text())  # not spending
+
+        page.click(".advance-repaid")
+        page.wait_for_selector("#expense-dialog[open]")
+        self.assertTrue(page.locator("#repays input").first.is_checked())
+        self.assertEqual(page.input_value("#add-form [name=amount]"), "41.50")
+        page.fill("#add-form [name=amount]", "3041.50")
+        expect(page.locator("#repays-hint")).to_contain_text("3,000.00")
+        page.fill("#add-form [name=payee]", "Employer")
+        page.click("#expense-submit")
+        page.wait_for_selector("#expense-dialog:not([open])", state="attached")
+        expect(page.locator("#advances")).to_be_hidden()
+        expect(page.locator("#total-income")).to_contain_text("3,000.00")
+        self.assertIn("Pays back Hotel", page.locator("#expenses").inner_text())
+        self.check(page, "paid back")
+
+    def test_from_a_bank_file(self):
+        day = date.today().strftime("%Y%m%d")
+        ing = ('"Datum";"Naam / Omschrijving";"Rekening";"Tegenrekening";"Code";"Af Bij";"Bedrag (EUR)";"Mutatiesoort";"Mededelingen"\n'
+               f'"{day}";"Hotel";"NL00";"";"GT";"Af";"118,50";"Online bankieren";"Omschrijving: night"\n')
+        page = self.open()
+        page.set_input_files("#bank-file", {"name": "ing.csv", "mimeType": "text/csv", "buffer": ing.encode()})
+        page.wait_for_selector("#bank-dialog[open]")
+        page.locator("#bank-list .bank-line").click()
+        page.keyboard.type("Reimb")
+        page.keyboard.press("ArrowDown")
+        page.keyboard.press("Enter")
+        self.assertEqual(page.locator("#bank-list .bank-line").input_value(), "Reimbursable (you get it back)")
+        page.click("#bank-add")
+        page.wait_for_selector("#bank-dialog:not([open])", state="attached")
+        expect(page.locator("#advances")).to_contain_text("118.50")
+        self.check(page, "imported advance")

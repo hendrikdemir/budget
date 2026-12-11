@@ -86,6 +86,16 @@
       </button>
     </section>
 
+    <section class="card advances" id="advances" hidden>
+      <div class="section-head">
+        <h3 data-i18n="overview.toGetBack"></h3>
+        <button type="button" class="help-tip" data-help="advances">?</button>
+        <span class="spacer"></span>
+        <span id="advances-total" class="advances-total"></span>
+      </div>
+      <ul id="advances-list" class="advances-list"></ul>
+    </section>
+
     <section class="card">
       <div class="section-head">
         <h3 data-i18n="common.budgets"></h3>
@@ -118,7 +128,7 @@
           <button type="button" data-type="all" class="active" data-i18n="overview.all"></button>
           <button type="button" data-type="expense" data-i18n="overview.expenses"></button>
           <button type="button" data-type="income" data-i18n="common.income"></button>
-          <button type="button" data-type="transfer" data-i18n="common.savings"></button>
+          <button type="button" data-type="transfer" data-i18n="overview.transfers"></button>
         </div>
         <label class="all-months" data-i18n-title="overview.searchInEveryMonthNot">
           <input type="checkbox" id="all-months"> <span data-i18n="overview.searchAllMonths"></span>
@@ -314,7 +324,7 @@
       <div class="segmented kind-switch" id="kind-options">
         <button type="button" data-kind="expense" data-i18n="common.expense"></button>
         <button type="button" data-kind="income" data-i18n="common.income"></button>
-        <button type="button" data-kind="transfer" data-i18n="common.savings"></button>
+        <button type="button" data-kind="transfer" data-i18n="transaction.transfer"></button>
       </div>
       <div class="fields">
         <label class="field">
@@ -349,12 +359,24 @@
           <input name="payee" data-i18n-placeholder="transaction.eGSupermarket">
           <span class="error" data-error="payee"></span>
         </label>
+        <div class="field wide advance-toggle full-only" id="advance-toggle">
+          <label class="check-label"><input type="checkbox" name="advance"> <span data-i18n="transaction.illGetThisBack"></span></label>
+          <button type="button" class="help-tip" data-help="advances">?</button>
+        </div>
+        <div class="field wide" id="repays-field" hidden>
+          <span class="label"><span data-i18n="transaction.paysBack"></span> <button type="button" class="help-tip" data-help="advances">?</button></span>
+          <div id="repays" class="repays"></div>
+          <p id="repays-hint" class="repays-hint muted"></p>
+        </div>
         <div class="field wide" id="budget-field">
           <span class="label"><span id="budget-label">Budget</span> <span class="optional" data-i18n="common.optional"></span></span>
           <div id="splits" class="single"></div>
           <div id="impact" class="impact"></div>
           <span class="error" data-error="splits"></span>
           <button type="button" id="add-split" class="link-btn" data-i18n="transaction.splitAcrossBudgets"></button>
+        </div>
+        <div class="field wide" id="advance-field" hidden>
+          <p class="advance-hint muted" id="advance-hint"></p>
         </div>
         <label class="field wide">
           <span class="label"><span data-i18n="common.note"></span> <span class="optional" data-i18n="common.optional"></span></span>

@@ -179,13 +179,20 @@ class NewerData(AppTest):
 class Migrations(AppTest):
     def test_harmless_migrations_dont_lock_out_older_versions(self):
         # Budget 0.10 knows 2 migrations; the mode setting (3) doesn't stop it.
-        self.assertEqual(db.needed_by_older(), 2)
-        self.assertEqual(self.conn.execute("PRAGMA user_version").fetchone()[0], 2)
+        with mock.patch.object(db, "MIGRATIONS", db.MIGRATIONS[:3]):
+            self.assertEqual(db.needed_by_older(), 2)
+
+    def test_advances_lock_out_older_versions(self):
+        # Older versions would count advances wrong in the bank balance.
+        self.assertEqual(db.needed_by_older(), 4)
+        self.assertEqual(self.conn.execute("PRAGMA user_version").fetchone()[0], 4)
 
     def test_data_from_before_runs_only_the_missing_migrations(self):
         self.conn.execute("DELETE FROM settings WHERE key = 'migrations'")
+        self.conn.execute("DROP TABLE reimbursements")
         self.conn.execute("PRAGMA user_version = 3")  # as Budget 0.11 left it
         self.conn.commit()
         db.migrate()
-        self.assertEqual(self.conn.execute("PRAGMA user_version").fetchone()[0], 2)
-        self.assertEqual(self.conn.execute("SELECT value FROM settings WHERE key = 'migrations'").fetchone()[0], "3")
+        self.assertEqual(self.conn.execute("PRAGMA user_version").fetchone()[0], 4)
+        self.assertEqual(self.conn.execute("SELECT value FROM settings WHERE key = 'migrations'").fetchone()[0], "4")
+        self.assertTrue(self.conn.execute("SELECT name FROM sqlite_master WHERE name = 'reimbursements'").fetchone())
