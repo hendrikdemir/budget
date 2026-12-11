@@ -50,7 +50,7 @@ CREATE TABLE IF NOT EXISTS expenses (
     amount_cents INTEGER NOT NULL,
     payee TEXT NOT NULL DEFAULT '',   -- who was paid, or for income: who paid
     description TEXT NOT NULL DEFAULT '',
-    kind TEXT NOT NULL DEFAULT 'expense',  -- 'expense', 'income', 'save' or 'withdraw'
+    kind TEXT NOT NULL DEFAULT 'expense',  -- 'expense', 'income', 'save', 'withdraw' or 'advance' (see _v4)
     paid_date TEXT  -- YYYY-MM-DD the money actually moved, when not on `date` (e.g. paid in advance)
 );
 CREATE TABLE IF NOT EXISTS splits (
@@ -176,8 +176,25 @@ def _v3_mode(conn):
         conn.execute("INSERT OR IGNORE INTO settings (key, value) VALUES ('mode', 'full')")
 
 
+def _v4_advances(conn):
+    """Version 4: money paid for someone else that you get back (kind 'advance'): it leaves the
+    bank, but isn't spending. Money that comes in pays advances back in `reimbursements`: that
+    part of it isn't income. Older versions would count advances wrong in the bank balance (and
+    reimbursements as income), so they can't open the data."""
+    conn.executescript("""
+        CREATE TABLE IF NOT EXISTS reimbursements (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            expense_id INTEGER NOT NULL REFERENCES expenses(id) ON DELETE CASCADE,  -- the money that came in
+            advance_id INTEGER NOT NULL REFERENCES expenses(id) ON DELETE CASCADE,  -- the advance it pays back
+            amount_cents INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_reimbursements_expense ON reimbursements(expense_id);
+        CREATE INDEX IF NOT EXISTS idx_reimbursements_advance ON reimbursements(advance_id);
+    """)
+
+
 # MIGRATIONS[n] upgrades the database from version n to n + 1.
-MIGRATIONS = [_v1_baseline, _v2_plan_interval, _v3_mode]
+MIGRATIONS = [_v1_baseline, _v2_plan_interval, _v3_mode, _v4_advances]
 
 
 class TooNewError(Exception):

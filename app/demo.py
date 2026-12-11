@@ -41,15 +41,17 @@ def seed():
             add_budget(category, spec)
         api.change_budget(conn, None, {**lines["Fun money"], "month": FIRST, "amount": 25000, "rollover": True}, None)
 
-        def add(day, payee, amount, line=None, note="", kind="expense", splits=None):
+        def add(day, payee, amount, line=None, note="", kind="expense", splits=None, repays=()):
             if day > TODAY.isoformat():
-                return
+                return None
             if splits is None:
                 splits = [{**lines[line], "amount": amount}] if line else []
-            api.save_transaction(conn, None, {"kind": kind, "date": day, "amount": amount, "payee": payee,
-                                              "description": note, "splits": splits}, None)
+            api.save_transaction(conn, None, {"kind": kind, "date": day, "amount": amount, "payee": payee, "description": note,
+                                              "splits": splits, "repays": [{"advance_id": i, "amount": a} for i, a in repays]}, None)
+            return conn.execute("SELECT MAX(id) AS id FROM expenses").fetchone()["id"]
 
         random.seed(7)
+        last_month = MONTHS[-2] if len(MONTHS) > 1 else None
         for month in MONTHS:
             add(f"{month}-01", "Oakwood Rentals", 95000, "Rent")
             add(f"{month}-02", "Pulse Fitness", 3500, "Gym")
@@ -57,7 +59,10 @@ def seed():
             add(f"{month}-05", "FiberNet", 4500, "Internet")
             add(f"{month}-06", "Streamly", 2299 if PRICE_RISE and month >= PRICE_RISE else 1800, "Streaming")
             add(f"{month}-08", "Mobile Co", 2500, "Phone")
-            add(f"{month}-25", "Northwind Ltd", 285000, note="Salary", kind="income")
+            # Last month, something paid for the employer, paid back with the salary (an advance: not spending, not income).
+            advanced = add(f"{month}-19", "Copy Corner", 4260, note="Office supplies", kind="advance") if month == last_month else None
+            add(f"{month}-25", "Northwind Ltd", 285000 + (4260 if advanced else 0), note="Salary", kind="income",
+                repays=[(advanced, 4260)] if advanced else ())
             add(f"{month}-26", "", 85000, note="Monthly savings", kind="save")
             for day in (4, 9, 13, 18, 22, 27):
                 add(f"{month}-{day:02d}", random.choice(["Fresh Market", "Corner Grocer", "Daily Foods"]), random.randint(3200, 6200), "Food")
@@ -76,6 +81,7 @@ def seed():
             splits=[{**lines["Household"], "amount": 1800}, {**lines["Fun money"], "amount": 3000}])
         add(f"{THIS_MONTH}-17", "Secondhand Market", 3500, note="Sold a lamp", kind="income",
             splits=[{**lines["Fun money"], "amount": 3500}])
+        add(f"{THIS_MONTH}-03", "Hotel Central", 11850, note="Conference night", kind="advance")  # still to get back
 
         # Balances, one check against the bank, and plans for the outlook.
         start = f"{YEAR}-01-01"

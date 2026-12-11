@@ -13,7 +13,8 @@ description columns by their names and contents (`guess_columns()`), or uses the
 user chose once for files like it (saved per header in the `import_columns` setting).
 
 `preview()` adds suggestions from what's already in Budget: the known payee name and the
-budget it was last booked on, and transactions that look like they were added already.
+budget it was last booked on, an advance that money coming in probably pays back, and
+transactions that look like they were added already.
 """
 import csv
 import io
@@ -21,7 +22,7 @@ import json
 import re
 from datetime import date, timedelta
 
-from .budgets import categories_for
+from .budgets import categories_for, open_advances
 from .money import ApiError
 
 
@@ -101,7 +102,7 @@ class BudgetReader:
     Category, Item and Amount."""
     name = "Budget"
     columns = ("Date", "Left bank", "Type", "Payee", "Note", "Category", "Item", "Amount", "Total")
-    KINDS = {"Expense": "expense", "Income": "income", "To savings": "save", "From savings": "withdraw"}
+    KINDS = {"Expense": "expense", "Income": "income", "To savings": "save", "From savings": "withdraw", "Advance": "advance"}
 
     def matches(self, header):
         return all(c in header for c in self.columns)
@@ -116,6 +117,11 @@ class BudgetReader:
         found, last, rest = [], None, 0
         for row in rows:
             same = ("Date", "Left bank", "Type", "Payee", "Note", "Total")
+            # The part of income that paid an advance back has a row of its own: it comes in as
+            # income (which advance it paid back isn't in the file).
+            repaid = row["Type"].strip() == "Reimbursement"
+            if repaid:
+                row = {**row, "Type": "Income"}
             key = tuple(row[c] for c in same)
             # A transaction's rows add up to its total: once they do, the next row starts a new
             # one, even if it looks the same (two coffees at the same place on one day).
@@ -129,7 +135,7 @@ class BudgetReader:
             amount = cents(row["Amount"]) if (row["Amount"] or "").strip() else rest
             rest -= amount
             category = self.text(row["Category"])
-            if category:
+            if category and not repaid:
                 found[-1]["parts"].append({"category": category, "item": self.text(row["Item"]), "amount": amount})
         return found
 
@@ -374,16 +380,27 @@ def preview(conn, data, known_payees, columns=None):
             best = max(matches, key=lambda p: len(simple(p["name"])))
             t["payee"], t["line"] = best["name"], best["line"]
 
+    # Money coming in that's exactly what an advance still has open: probably it paid it back.
+    advances = open_advances(conn)["items"]
+    for t in found:
+        if t["kind"] == "income" and "parts" not in t:
+            match = next((a for a in advances if a["open"] == t["amount"]), None)
+            if match:
+                t["line"] = f"a{match['id']}"
+                advances = [a for a in advances if a is not match]
+
     # Already in Budget: the same kind and amount, within a few days. Each match is used once.
+    # Money going out may have been added as an advance.
     used = set()
     for t in found:
         days = [d for d in (t["date"], t["paid_date"]) if d]
         start = (date.fromisoformat(min(days)) - timedelta(days=3)).isoformat()
         end = (date.fromisoformat(max(days)) + timedelta(days=3)).isoformat()
+        kinds = ("expense", "advance") if t["kind"] in ("expense", "advance") else (t["kind"], t["kind"])
         for r in conn.execute(
-            "SELECT id, date, payee FROM expenses WHERE kind = ? AND amount_cents = ? AND "
+            "SELECT id, date, payee FROM expenses WHERE kind IN (?, ?) AND amount_cents = ? AND "
             "(date BETWEEN ? AND ? OR paid_date BETWEEN ? AND ?) ORDER BY ABS(julianday(date) - julianday(?))",
-            (t["kind"], t["amount"], start, end, start, end, t["date"]),
+            (*kinds, t["amount"], start, end, start, end, t["date"]),
         ):
             if r["id"] not in used:
                 used.add(r["id"])
@@ -414,8 +431,10 @@ def preview(conn, data, known_payees, columns=None):
         elif known:
             t["splits"] = [{"line": l["value"], "label": f"{l['group']} · {l['label']}" if l.get("group") else l["label"],
                             "amount": p["amount"]} for l, p in known]
+    advances = open_advances(conn)["items"]
     for t in found:
-        if t.get("line") not in lines:
+        if t.get("line") not in lines and not (t.get("line") or "").startswith("a"):
             t["line"] = None
     ordered = sorted(lines.values(), key=lambda l: (l.get("group") or l["label"], "group" in l, l["label"]))
-    return {"bank": bank, "transactions": found, "lines": ordered, "choose": choose}
+    # `advances`: the advances still open, for money coming in to pay back ("a<id>").
+    return {"bank": bank, "transactions": found, "lines": ordered, "choose": choose, "advances": advances}

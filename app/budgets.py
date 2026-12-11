@@ -13,6 +13,9 @@
   bank -> savings, 'withdraw' savings -> bank). Expenses are split over zero or more
   budget lines (`splits`); what the splits don't cover is uncategorized. Income splits
   add extra budget to a line for that month. Transfers don't touch budgets.
+- An advance ('advance') is money paid for someone else that you get back: it leaves the bank
+  but isn't spending. Money that comes in can pay advances back (`reimbursements`): that part
+  of it isn't income. An advance is open until it's paid back.
 """
 from .money import ApiError, GENERIC_ERROR, current_month, next_month
 
@@ -189,13 +192,42 @@ def budget_total(conn, month):
 
 # ---- Transactions ----
 
+def reimbursements(conn):
+    """Every advance paid back: [{id, expense_id, advance_id, amount}] with the date and payee of
+    the money that came in and of the advance, oldest first. Loaded once per connection until its
+    data changes."""
+    return conn.cached("reimbursements", lambda: [dict(r) for r in conn.execute(
+        "SELECT r.id, r.expense_id, r.advance_id, r.amount_cents AS amount, e.date, e.payee, "
+        "a.date AS advance_date, a.payee AS advance_payee, a.description AS advance_description "
+        "FROM reimbursements r JOIN expenses e ON e.id = r.expense_id JOIN expenses a ON a.id = r.advance_id "
+        "ORDER BY e.date, r.id")])
+
+
+def received(t):
+    """What a transaction adds as income: income, without the part that pays advances back."""
+    return t["amount"] - sum(r["amount"] for r in t["repays"]) if t["kind"] == "income" else 0
+
+
 def transactions(conn, month=""):
-    """Transactions whose date is in `month` ("" = all), newest first, with their splits."""
+    """Transactions whose date is in `month` ("" = all), newest first, with their splits. Income
+    also has `repays`: the advances it pays back; an advance has `repaid_by` and what's still `open`."""
     found = {
         r["id"]: {"id": r["id"], "date": r["date"], "amount": r["amount_cents"], "payee": r["payee"],
-                  "description": r["description"], "kind": r["kind"], "paid_date": r["paid_date"], "splits": []}
+                  "description": r["description"], "kind": r["kind"], "paid_date": r["paid_date"], "splits": [],
+                  "repays": []}
         for r in conn.execute("SELECT * FROM expenses WHERE date LIKE ? ORDER BY date DESC, id DESC", (f"{month}%",))
     }
+    for t in found.values():
+        if t["kind"] == "advance":
+            t["repaid_by"], t["open"] = [], t["amount"]
+    for r in reimbursements(conn):
+        if r["expense_id"] in found:
+            found[r["expense_id"]]["repays"].append({"advance_id": r["advance_id"], "amount": r["amount"], "date": r["advance_date"],
+                                                     "payee": r["advance_payee"], "description": r["advance_description"]})
+        if r["advance_id"] in found:
+            advance = found[r["advance_id"]]
+            advance["repaid_by"].append({"id": r["expense_id"], "amount": r["amount"], "date": r["date"], "payee": r["payee"]})
+            advance["open"] -= r["amount"]
     for r in conn.execute(
         """
         SELECT s.*, c.name AS category, i.name AS item
@@ -213,6 +245,23 @@ def transactions(conn, month=""):
              "item": r["item"], "amount": r["amount_cents"]}
         )
     return list(found.values())
+
+
+def open_advances(conn):
+    """Advances not (fully) paid back yet, oldest first, and what's still to come back in total."""
+    repaid = {}
+    for r in reimbursements(conn):
+        repaid[r["advance_id"]] = repaid.get(r["advance_id"], 0) + r["amount"]
+    found = [{"id": r["id"], "date": r["date"], "amount": r["amount_cents"], "payee": r["payee"],
+              "description": r["description"], "open": r["amount_cents"] - repaid.get(r["id"], 0)}
+             for r in conn.execute("SELECT * FROM expenses WHERE kind = 'advance' ORDER BY date, id")]
+    found = [a for a in found if a["open"] > 0]
+    return {"items": found, "total": sum(a["open"] for a in found)}
+
+
+def open_advance(conn, advance_id):
+    """One advance still (partly) to be paid back, as in open_advances(), or None."""
+    return next((a for a in open_advances(conn)["items"] if a["id"] == advance_id), None)
 
 
 def split_key(split):
@@ -275,6 +324,7 @@ def _month_data(conn, month, exclude):
     all_lines = [l for g in groups for l in g["lines"]]
     total_spent = sum(t["amount"] for t in items if t["kind"] == "expense")
     moved = lambda kind: sum(t["amount"] for t in items if t["kind"] == kind)
+    income = sum(received(t) for t in items)  # without advances paid back: that's your own money returning
     # Unspent budget that isn't carried over, minus what was already moved to savings.
     unspent = sum(max(0, l["available"] - l["spent"]) for l in all_lines if l["budget"] is not None and not l["carry"])
     saved = moved("save") - moved("withdraw")
@@ -285,14 +335,14 @@ def _month_data(conn, month, exclude):
         "groups": groups,
         "totals": {
             "spent": total_spent,
-            "income": moved("income"),
+            "income": income,
             "budget": sum(l["available"] for l in all_lines),
             "outside": outside,                     # spent outside any budget
             "budget_spent": total_spent - outside,  # spent on budgets
             "carried_in": sum(l["carried_in"] for l in all_lines),
             # Unused budget that goes on to next month.
             "carried_out": sum(max(0, l["available"] - l["spent"]) for l in all_lines if l["budget"] is not None and l["carry"]),
-            "net": moved("income") - total_spent,   # income minus spending
+            "net": income - total_spent,            # income minus spending
         },
         # What's left of the budgets. Until the month ends it can all still be spent, whatever
         # was moved to savings. Afterwards, money moved to savings counts as that leftover;

@@ -18,8 +18,9 @@ export const state = {
 // Budget lines are keyed "i<id>" for items and "c<id>" for categories without items.
 export const lineBody = (key) => ({ [key[0] === "i" ? "item_id" : "category_id"]: Number(key.slice(1)) });
 export const splitKey = (s) => (s.item_id ? `i${s.item_id}` : `c${s.category_id}`);
-// The part of a transaction not on any budget line.
-export const uncategorized = (t) => t.amount - t.splits.reduce((sum, s) => sum + s.amount, 0);
+// The part of a transaction not on any budget line (nor, for income, paying an advance back).
+export const repaid = (t) => (t.repays || []).reduce((sum, r) => sum + r.amount, 0);
+export const uncategorized = (t) => t.amount - repaid(t) - t.splits.reduce((sum, s) => sum + s.amount, 0);
 export const isTransfer = (t) => t.kind === "save" || t.kind === "withdraw";
 // Simple mode (Settings › Mode): only the basics are shown. Extended mode shows every feature.
 export const isSimple = () => state.settings.mode !== "full";

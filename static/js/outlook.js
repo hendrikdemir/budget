@@ -35,7 +35,8 @@ export async function renderOutlook() {
   const fromSavings = projection.next_month.short_if_spent > 0;
   $("#outlook-summary").classList.toggle("two-tiles", !fromSavings);
   setHtml($("#outlook-summary"), html`
-    <div class="tile"><span class="label">${t("outlook.savingsToday")}</span><span class="tile-value">${money(projection.savings_today)}</span></div>
+    <div class="tile"><span class="label">${t("outlook.savingsToday")}</span><span class="tile-value">${money(projection.savings_today)}</span>
+      ${projection.owed ? html`<span class="muted">${t("outlook.plusToGetBack", { amount: money(projection.owed) })}</span>` : ""}</div>
     ${fromSavings ? html`<div class="tile"><span class="label">${t("outlook.afterSBudget", { month: monthOnly(rows[1].month, "long") })}</span><span class="tile-value">${money(rows[0].savings)}</span></div>` : ""}
     <div class="tile ${below ? "short" : "ok"}">
       <span class="label">${below ? t("outlook.belowYourSafetyBuffer") : t("outlook.freeToSpend")} ${helpTip(below ? "buffer" : "free")}</span>
