@@ -84,7 +84,9 @@ pywebview and PyInstaller are used for the desktop app. There is no web build st
 - Budget lines are keyed `i<id>` (item) or `c<id>` (category without items). A category that
   gets items later keeps its own budget in the months before (`single` in `categories_for()`).
 - Wrap handlers that save something in `once()` (`ui.js`), so a double click can't save twice.
-  Transactions are stored in the `expenses` table with `kind` expense/income/save/withdraw.
+  Transactions are stored in the `expenses` table with `kind` expense/income/save/withdraw/advance. An
+  advance is paid for someone else and comes back: it's in the bank balance but not spending; income
+  that pays it back is linked in `reimbursements`, and that part isn't income (`budgets.received()`).
 - History-based data (budgets, plan amounts) changes "from a month onward"; earlier
   months must never change.
 - **Every text is in a language file**, never in code: `static/lang/en.json` (the source) and a file

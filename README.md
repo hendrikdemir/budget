@@ -60,7 +60,7 @@ Your spending, what's left in each budget, and anything spent outside your budge
 
 <img src="docs/screenshots/import.png" alt="Reviewing transactions imported from a bank export, with suggested budgets and a likely duplicate unchecked">
 
-Export your transactions from your bank as CSV and choose **Import** above your transactions. Budget fills in every transaction: the date, the amount, who was paid (or paid you), the note, and transfers to or from savings. Payees you've paid before get the name and budget you used last time. You review each one before anything is added, and transactions that look like they're already in Budget are unchecked, so nothing is added twice.
+Export your transactions from your bank as CSV and choose **Import** above your transactions. Budget fills in every transaction: the date, the amount, who was paid (or paid you), the note, and transfers to or from savings. Payees you've paid before get the name and budget you used last time. You review each one before anything is added, and transactions that look like they're already in Budget are unchecked, so nothing is added twice. Money coming in that matches something you're still to get back is suggested as its repayment.
 
 Budget reads a CSV from any bank. It recognises the date, amount, payee and note columns by their names; when it can't tell which column is which (or the file has no header row), it asks you once and remembers your choice for files like it. **Wrong columns?** in the review lets you choose again. Budget also reads its own CSV exports, with their budgets and splits, for example to move transactions between two copies of Budget.
 
@@ -124,6 +124,7 @@ In the last week of the month, Budget compares your bank balance, plus the incom
 
 - **Split** one purchase across several budgets, and see the effect on each.
 - **Bills paid in advance** can count for one month and leave your bank in another.
+- **Money you get back**, like costs you pay for someone else: tick *I'll get this back*. It comes off your bank balance but not your budgets, and waits under **To get back** until it's repaid, on its own or as part of a larger payment. That part doesn't count as income.
 
 </td>
 </tr>
