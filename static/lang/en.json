@@ -257,7 +257,8 @@
     "ready": "In the last week of the month, Budget checks whether your bank account will hold next month's budgets, counting the income you still expect this month and the planned costs you still have to pay.",
     "startingPoint": "The balance you start from. You don't need to enter older transactions: everything you add from that day on is counted on top of it.",
     "whatDoesThisMean": "What does this mean?",
-    "advances": "Reimbursable: an expense for someone else that you get back. It comes off your balance, but doesn't count in your spending or budgets. When the money comes back, tick it with that income: that part doesn't count as income."
+    "advances": "Reimbursable: an expense for someone else that you get back. It comes off your balance, but doesn't count in your spending or budgets. When the money comes back, tick it with that income: that part doesn't count as income.",
+    "incomePlan": "Which of your expected income this is. Once it's in, Budget stops expecting it this month, also when it's more or less than planned. Automatically, Budget goes by the name of who paid you or the description, or by what you chose for them before."
   },
   "history": {
     "asOneBudget": "As one budget",
@@ -410,7 +411,10 @@
     "youDontNeedThisIf": "You don't need this if you don't spend the rest of {{month}}'s budget.",
     "yourBankAccountDoesntHold": "Your bank account doesn't hold enough for {{month}}'s budget.",
     "yourSavingsOnceEachMonths": "Your savings once each month's leftover is moved to savings (or taken from it when your bank account falls short).",
-    "plusToGetBack": "Plus {{amount}} to get back"
+    "plusToGetBack": "Plus {{amount}} to get back",
+    "receivedOn": "received {{date}}",
+    "stillExpected": "still expected",
+    "stillToCome": "{{amount}} still to come"
   },
   "overview": {
     "addExpense": "+ Expense",
@@ -643,7 +647,10 @@
     "allRepaidNotIncome": "It pays you back, so it doesn't count as income.",
     "deleteRepaidAdvance": "It's removed for good. It has been paid back: that money then counts as income again.",
     "transfer": "Transfer",
-    "illGetThisBack": "I'll get this back (reimbursable)"
+    "illGetThisBack": "I'll get this back (reimbursable)",
+    "expectedIncome": "Expected income",
+    "recognizeAutomatically": "Recognize automatically",
+    "noneExtraIncome": "None: extra income"
   },
   "updates": {
     "andEarlierVersions_one": "And {{count}} earlier version, see GitHub.",

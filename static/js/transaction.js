@@ -88,8 +88,27 @@ function renderAdvanceHint() {
   $("#advance-hint").textContent = parts.join(" ");
 }
 
+// ---- Which expected income it is (income) ----
+// "auto": recognized by name; null: none of them (extra income); else a plan's id.
+/** @type {"auto" | number | null} */
+let planChoice = "auto";
+function renderPlanChoice() {
+  const list = dialogData?.income_plans || [];
+  if (typeof planChoice === "number" && !list.some((p) => p.id === planChoice)) planChoice = "auto";
+  $("#income-plan-field").hidden = kind !== "income" || !list.length;
+  setHtml($("#income-plan"), html`<option value="auto">${t("transaction.recognizeAutomatically")}</option>
+    ${list.map((p) => html`<option value="${p.id}">${p.name}</option>`)}
+    <option value="none">${t("transaction.noneExtraIncome")}</option>`);
+  $("#income-plan").value = planChoice === null ? "none" : String(planChoice);
+}
+$("#income-plan").onchange = (e) => {
+  const value = e.target.value;
+  planChoice = value === "auto" ? "auto" : value === "none" ? null : Number(value);
+};
+
 async function loadDialogMonth() {
   dialogData = await monthData(form.date.value.slice(0, 7));
+  renderPlanChoice();
   updateSplits();
   renderLeftoverHint();
 }
@@ -317,6 +336,7 @@ function applyKind() {
   form.payee.placeholder = income ? t("transaction.eGEmployer") : t("transaction.eGSupermarket");
   $("#budget-label").textContent = income ? t("transaction.addToBudget") : t("common.budget");
   splitRows().forEach((r) => (r.querySelector(".split-line").placeholder = nonePlaceholder()));
+  renderPlanChoice();
   clearError("payee");
   updateSplits();
 }
@@ -366,6 +386,7 @@ export async function openTransaction(transaction = null, newKind = "expense", p
     if (preset.amount) form.amount.value = inputAmount(preset.amount);
     if (preset.description) form.description.value = preset.description;
   }
+  planChoice = transaction && "plan" in transaction ? transaction.plan : "auto";
   dialogData = await monthData(form.date.value.slice(0, 7));
   setRepayChoices(transaction, preset.repays || []);
 
@@ -411,6 +432,7 @@ form.onsubmit = once(async (e) => {
     // Parts without a budget stay uncategorized: whatever the splits don't cover.
     splits: transfer || kind === "advance" ? [] : parts.filter((p) => p.line).map((p) => ({ ...lineBody(p.line), amount: p.amount })),
     repays,
+    ...(kind === "income" ? { plan: planChoice } : {}),
   };
   if (editing) await api(`/api/transactions/${editing.id}`, { method: "PUT", body });
   else await api("/api/transactions", { method: "POST", body });

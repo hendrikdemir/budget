@@ -193,8 +193,21 @@ def _v4_advances(conn):
     """)
 
 
+@readable_by_older
+def _v5_income_links(conn):
+    """Version 5: which expected income (plan) money that came in is (`income_links`). Without a
+    row Budget recognizes it by name; a row with plan_id NULL means it's no expected income.
+    Older versions ignore the table: they just count income as before."""
+    conn.executescript("""
+        CREATE TABLE IF NOT EXISTS income_links (
+            expense_id INTEGER PRIMARY KEY REFERENCES expenses(id) ON DELETE CASCADE,
+            plan_id INTEGER REFERENCES plans(id) ON DELETE CASCADE  -- NULL: not expected income
+        );
+    """)
+
+
 # MIGRATIONS[n] upgrades the database from version n to n + 1.
-MIGRATIONS = [_v1_baseline, _v2_plan_interval, _v3_mode, _v4_advances]
+MIGRATIONS = [_v1_baseline, _v2_plan_interval, _v3_mode, _v4_advances, _v5_income_links]
 
 
 class TooNewError(Exception):

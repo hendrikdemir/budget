@@ -2,7 +2,7 @@
 // and the plans it's based on: expected income and planned extra expenses.
 import { lineChart } from "./chart.js";
 import { monthPicker } from "./controls.js";
-import { cap, currencySymbol, currentMonth, example, inputAmount, isoDate, money, monthName, monthOnly, parseAmount, shiftMonth } from "./format.js";
+import { cap, currencySymbol, currentMonth, example, inputAmount, isoDate, money, monthName, monthOnly, parseAmount, shiftMonth, shortDate } from "./format.js";
 import { helpTip } from "./help.js";
 import { element, html, setHtml } from "./html.js";
 import { t } from "./i18n.js";
@@ -168,11 +168,12 @@ bufferForm.onsubmit = once(async (e) => {
 // ---- Plans (expected income and planned expenses) ----
 // After a change, load() the month again: "Ready for next month?" on the overview and the
 // income in Edit budgets count on the plans, and it re-renders this page too (data-changed).
+// From the month the amount shown applies (`since`), not the plan's first month.
 function planPeriod(p) {
   const short = (m) => monthName(m, "short");
   if (p.end_month === p.start_month) return short(p.start_month);
   const how = p.every_months > 1 ? t("outlook.everyMonths", { n: p.every_months }) : t("outlook.monthly");
-  return p.end_month ? `${how}, ${short(p.start_month)} – ${short(p.end_month)}` : t("outlook.from", { how, month: short(p.start_month) });
+  return p.end_month ? `${how}, ${short(p.since)} – ${short(p.end_month)}` : t("outlook.from", { how, month: short(p.since) });
 }
 // The months a plan falls in, from `start` every `every` months until `end` (at most `max`).
 function planMonths(start, end, every, max = 24) {
@@ -181,14 +182,21 @@ function planMonths(start, end, every, max = 24) {
   return found;
 }
 const everyValue = () => Number(planForm.every.value.trim());
+// Expected income this month: whether it came in yet.
+function planStatus(p) {
+  if (p.kind !== "income" || !p.due_now) return "";
+  return ` · ${p.received ? t("outlook.receivedOn", { date: shortDate(p.received_date) }) : t("outlook.stillExpected")}`;
+}
 function renderPlans() {
+  const now = currentMonth();
   for (const kind of ["income", "expense"]) {
     const list = plans.filter((p) => p.kind === kind);
+    // The amount that applies now (or at its start), with the changes still to come.
     setHtml($(`#plans-${kind}`), list.length
       ? html`${list.map((p) => html`<li data-plan="${p.id}" tabindex="0">
           <span class="plan-name">${p.name}</span>
-          <span class="muted">${planPeriod(p)}${p.changes.map((c) => ` · ${t("outlook.amountFrom", { amount: money(c.amount), month: monthName(c.start_month, "short") })}`)}</span>
-          <span class="plan-amount">${money(p.amount)}</span>
+          <span class="muted">${planPeriod(p)}${p.changes.filter((c) => c.start_month > now).map((c) => ` · ${t("outlook.amountFrom", { amount: money(c.amount), month: monthName(c.start_month, "short") })}`)}${planStatus(p)}</span>
+          <span class="plan-amount">${money(p.current)}</span>
         </li>`)}`
       : html`<li class="plan-empty muted">${kind === "income" ? t("outlook.noExpectedIncomeYetAdd") : t("outlook.noPlannedExpenses")}</li>`);
   }
@@ -197,7 +205,8 @@ function renderPlans() {
   if (total && plans.filter((p) => p.kind === "income").length > 1) {
     $("#plans-income").append(element(html`<li class="plan-total">
       <span class="plan-name">${t("outlook.total")}</span>
-      <span class="muted">${total.change ? t("outlook.amountFrom", { amount: money(total.change.amount), month: monthName(total.change.month, "short") }) : ""}</span>
+      <span class="muted">${[total.to_come !== total.amount ? t("outlook.stillToCome", { amount: money(total.to_come) }) : "",
+        total.change ? t("outlook.amountFrom", { amount: money(total.change.amount), month: monthName(total.change.month, "short") }) : ""].filter(Boolean).join(" · ")}</span>
       <span class="plan-amount">${money(total.amount)}</span>
     </li>`));
   }

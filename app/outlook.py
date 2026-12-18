@@ -4,7 +4,8 @@ Next month's budget (minus what's already paid in advance) should be in the bank
 1st. Unspent budget that isn't carried over covers next month first; only what next
 month doesn't need is savings. A shortfall beyond that has to come from savings. During
 a month, the income its plans still expect counts too: it isn't in the bank yet, so a
-shortfall is only a forecast until the income is in. The overview only brings it up in a
+shortfall is only a forecast until the income is in. Each income plan counts until money came in
+for it (chosen in the transaction, or recognized by name; see received_by_plan()). The overview only brings it up in a
 month's last week; before that it's too early to say. Likewise, the month's planned costs
 that haven't been paid yet (beyond what was spent outside the budgets) still leave the bank.
 
@@ -41,9 +42,64 @@ def next_month_needs(conn, month):
     return {"budget": budget, "prepaid": paid, "needed": budget - paid}
 
 
+def words(text):
+    """Text as lowercase words, padded with spaces, to find whole words in it."""
+    return " " + "".join(c if c.isalnum() else " " for c in text.lower()).strip() + " "
+
+
+def same_name(text, plan):
+    """Whether a payee or description names an income plan: one holds the other as whole words,
+    like "Acme" and "Salary (Acme)"."""
+    a, b = " ".join(words(text).split()), " ".join(words(plan["name"]).split())
+    return len(a) >= 3 and len(b) >= 3 and (f" {a} " in words(plan["name"]) or f" {b} " in words(text))
+
+
+def income_links(conn):
+    """{transaction id: plan id or None} as chosen in the transaction dialog."""
+    return {r["expense_id"]: r["plan_id"] for r in conn.execute("SELECT * FROM income_links")}
+
+
+def received_by_plan(conn, month, data):
+    """Which of a month's expected income (income plans) came in, from `data` (month_data).
+    Income counts for the plan chosen for it; without a choice, for a plan with its payer's
+    or description's name, or the plan earlier income from that payer was chosen for. Each plan:
+    {id, name, amount, received, date}. `unmatched` is income Budget can't tell: it may be
+    any expected income, so it lowers what's still expected; `extra` is income chosen as
+    none of the plans."""
+    from .budgets import received
+    month_plans = [{"id": p["id"], "name": p["name"], "amount": amount_at(p, month), "received": 0, "date": None}
+                   for p in plans(conn) if p["kind"] == "income" and falls_in(p, month)]
+    by_id = {p["id"]: p for p in month_plans}
+    links = income_links(conn)
+    earlier = {}  # payee -> the plan it was last chosen for
+    for r in conn.execute("""SELECT e.payee, l.plan_id FROM income_links l JOIN expenses e ON e.id = l.expense_id
+                             WHERE l.plan_id IS NOT NULL ORDER BY e.date, e.id"""):
+        earlier[words(r["payee"])] = r["plan_id"]
+    unmatched = extra = 0
+    found = [t for t in data["transactions"] if received(t) > 0]
+    found.sort(key=lambda t: (t["id"] not in links, t["date"], t["id"]))  # chosen ones first
+    for t in found:
+        if t["id"] in links:
+            plan = by_id.get(links[t["id"]])
+        else:
+            plan = by_id.get(earlier.get(words(t["payee"]))) or next(
+                (p for p in month_plans if not p["received"] and (same_name(t["payee"], p) or same_name(t["description"], p))), None)
+            if plan is None:
+                unmatched += received(t)
+                continue
+        if plan is None:
+            extra += received(t)
+            continue
+        plan["received"] += received(t)
+        plan["date"] = max(plan["date"] or t["date"], t["date"])
+    return {"plans": month_plans, "unmatched": unmatched, "extra": extra}
+
+
 def income_to_come(conn, month, data):
-    """Income a month's plans still expect, beyond what `data` (from month_data) already has."""
-    return max(0, planned_in(plans(conn), "income", month) - data["totals"]["income"])
+    """Income a month's plans still expect, beyond what `data` (from month_data) already has: the
+    plans nothing came in for yet, minus income that may be one of them."""
+    found = received_by_plan(conn, month, data)
+    return max(0, sum(p["amount"] for p in found["plans"] if not p["received"]) - found["unmatched"])
 
 
 def costs_to_come(conn, month, data):
@@ -137,7 +193,8 @@ def income_total(conn):
         if amount != total:
             change = {"month": month, "amount": amount}
             break
-    return {"month": current_month(), "amount": total, "change": change}
+    now = current_month()
+    return {"month": now, "amount": total, "change": change, "to_come": income_to_come(conn, now, month_data(conn, now))}
 
 
 # ---- Projection ----

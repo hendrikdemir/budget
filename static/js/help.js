@@ -18,6 +18,7 @@ const HELP = {
   free: () => t("help.free"),
   outlook: () => t("help.outlook"),
   advances: () => t("help.advances"),
+  incomePlan: () => t("help.incomePlan"),
 };
 
 export const helpTip = (key) =>

@@ -210,16 +210,20 @@ def received(t):
 
 def transactions(conn, month=""):
     """Transactions whose date is in `month` ("" = all), newest first, with their splits. Income
-    also has `repays`: the advances it pays back; an advance has `repaid_by` and what's still `open`."""
+    also has `repays`: the advances it pays back, and `plan`: the expected income it was chosen
+    for (None: none, "auto": recognized by name); an advance has `repaid_by` and what's still `open`."""
     found = {
         r["id"]: {"id": r["id"], "date": r["date"], "amount": r["amount_cents"], "payee": r["payee"],
                   "description": r["description"], "kind": r["kind"], "paid_date": r["paid_date"], "splits": [],
                   "repays": []}
         for r in conn.execute("SELECT * FROM expenses WHERE date LIKE ? ORDER BY date DESC, id DESC", (f"{month}%",))
     }
+    links = {r["expense_id"]: r["plan_id"] for r in conn.execute("SELECT * FROM income_links")}
     for t in found.values():
         if t["kind"] == "advance":
             t["repaid_by"], t["open"] = [], t["amount"]
+        if t["kind"] == "income":  # the expected income it is (see outlook.received_by_plan)
+            t["plan"] = links.get(t["id"], "auto")
     for r in reimbursements(conn):
         if r["expense_id"] in found:
             found[r["expense_id"]]["repays"].append({"advance_id": r["advance_id"], "amount": r["amount"], "date": r["advance_date"],
