@@ -194,5 +194,5 @@ class Migrations(AppTest):
         self.conn.commit()
         db.migrate()
         self.assertEqual(self.conn.execute("PRAGMA user_version").fetchone()[0], 4)
-        self.assertEqual(self.conn.execute("SELECT value FROM settings WHERE key = 'migrations'").fetchone()[0], "4")
+        self.assertEqual(self.conn.execute("SELECT value FROM settings WHERE key = 'migrations'").fetchone()[0], str(len(db.MIGRATIONS)))
         self.assertTrue(self.conn.execute("SELECT name FROM sqlite_master WHERE name = 'reimbursements'").fetchone())

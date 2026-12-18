@@ -140,8 +140,62 @@ class IncomeTotal(AppTest):
         plan_id = next(p["id"] for p in outlook.plans(self.conn) if p["name"] == "Salary")
         api.add_plan_change(self.conn, None, {"plan_id": plan_id, "start_month": "2026-12", "amount": 252500}, None)
         self.assertEqual(outlook.income_total(self.conn),
-                         {"month": "2026-11", "amount": 191338, "change": {"month": "2026-12", "amount": 284952}})
+                         {"month": "2026-11", "amount": 191338, "change": {"month": "2026-12", "amount": 284952}, "to_come": 191338})
 
     def test_no_change_when_it_stays_the_same(self):
         api.save_plan(self.conn, None, {"kind": "income", "name": "Salary", "amount": 100, "start_month": "2026-11"}, None)
         self.assertIsNone(outlook.income_total(self.conn)["change"])
+
+
+class IncomePerPlan(AppTest):
+    """Three kinds of expected income in November; what came in counts per plan."""
+    TODAY = "2026-11-20"
+
+    def setUp(self):
+        super().setUp()
+        self.plan("income", 250000, "2026-10", name="Salary (Acme)")
+        self.plan("income", 30000, "2026-10", name="Tax refund")
+        self.plan("income", 32000, "2026-10", name="Study grant")
+        self.ids = {p["name"]: p["id"] for p in outlook.plans(self.conn)}
+
+    def to_come(self):
+        return outlook.income_to_come(self.conn, "2026-11", self.month("2026-11"))
+
+    def income(self, amount, payee, description="", plan="auto"):
+        api.save_transaction(self.conn, None, {"amount": amount, "date": "2026-11-15", "kind": "income", "payee": payee,
+                                               "description": description, "plan": plan}, None)
+
+    def test_more_salary_than_planned_doesnt_hide_income_still_to_come(self):
+        self.income(285000, "Acme")
+        self.income(30000, "Tax office", "Tax refund")
+        self.assertEqual(self.to_come(), 32000)
+
+    def test_income_it_cant_tell_lowers_what_is_still_expected(self):
+        self.income(285000, "Acme")
+        self.income(30000, "Someone")
+        self.assertEqual(self.to_come(), 32000)  # 62,000 still expected, minus 30,000 that may be part of it
+
+    def test_chosen_plan_wins_over_the_name(self):
+        self.income(32000, "Acme", plan=self.ids["Study grant"])
+        self.assertEqual(self.to_come(), 280000)
+
+    def test_income_chosen_as_none_is_extra(self):
+        self.income(5000, "Acme", plan=None)
+        self.assertEqual(self.to_come(), 312000)
+
+    def test_a_payer_chosen_before_is_recognized(self):
+        api.save_transaction(self.conn, None, {"amount": 32000, "date": "2026-10-15", "kind": "income", "payee": "Agency",
+                                               "plan": self.ids["Study grant"]}, None)
+        self.income(32000, "Agency")
+        self.assertEqual(self.to_come(), 280000)
+
+    def test_the_plans_list_shows_this_months_amount_and_what_came_in(self):
+        api.add_plan_change(self.conn, None, {"plan_id": self.ids["Salary (Acme)"], "start_month": "2026-11", "amount": 260000}, None)
+        self.income(285000, "Acme")
+        salary = next(p for p in api.list_plans(self.conn, None, None, None) if p["name"] == "Salary (Acme)")
+        self.assertEqual((salary["current"], salary["received"], salary["received_date"]), (260000, 285000, "2026-11-15"))
+        self.assertEqual(api.income_total(self.conn, None, None, None)["to_come"], 62000)
+
+    def test_the_choice_is_kept_with_the_transaction(self):
+        self.income(32000, "Agency", plan=self.ids["Study grant"])
+        self.assertEqual(self.month("2026-11")["transactions"][0]["plan"], self.ids["Study grant"])

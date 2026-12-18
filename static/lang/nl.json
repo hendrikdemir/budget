@@ -257,7 +257,8 @@
     "ready": "In de laatste week van de maand kijkt Budget of er genoeg op je betaalrekening staat voor de budgetten van volgende maand, met het inkomen dat je deze maand nog verwacht en de geplande kosten die je nog moet betalen.",
     "startingPoint": "Het saldo waar je mee begint. Oudere transacties hoef je niet in te voeren: alles wat je vanaf die dag toevoegt, telt erbij op.",
     "whatDoesThisMean": "Wat betekent dit?",
-    "advances": "Voorgeschoten: een uitgave voor een ander die je terugkrijgt. Die gaat van je saldo af, maar telt niet mee in je uitgaven of budgetten. Komt het geld terug, vink het dan aan bij dat inkomen: dat deel telt niet als inkomen."
+    "advances": "Voorgeschoten: een uitgave voor een ander die je terugkrijgt. Die gaat van je saldo af, maar telt niet mee in je uitgaven of budgetten. Komt het geld terug, vink het dan aan bij dat inkomen: dat deel telt niet als inkomen.",
+    "incomePlan": "Welk verwacht inkomen dit is. Zodra het binnen is, verwacht Budget het deze maand niet meer, ook als het meer of minder is dan gepland. Automatisch kijkt Budget naar de naam van wie je betaalde of de omschrijving, of naar wat je eerder bij hen koos."
   },
   "history": {
     "asOneBudget": "Als één budget",
@@ -410,7 +411,10 @@
     "youDontNeedThisIf": "Je hebt dit niet nodig als je de rest van het budget van {{month}} niet uitgeeft.",
     "yourBankAccountDoesntHold": "Er staat niet genoeg op je betaalrekening voor het budget van {{month}}.",
     "yourSavingsOnceEachMonths": "Je spaargeld als wat elke maand over is naar je spaarrekening gaat (of eraf komt als je betaalrekening tekortkomt).",
-    "plusToGetBack": "Plus {{amount}} nog terug te krijgen"
+    "plusToGetBack": "Plus {{amount}} nog terug te krijgen",
+    "receivedOn": "ontvangen {{date}}",
+    "stillExpected": "nog verwacht",
+    "stillToCome": "nog {{amount}} te verwachten"
   },
   "overview": {
     "addExpense": "+ Uitgave",
@@ -643,7 +647,10 @@
     "allRepaidNotIncome": "Het is een terugbetaling, dus het telt niet als inkomen.",
     "deleteRepaidAdvance": "Het wordt definitief verwijderd. Het is al terugbetaald: dat geld telt dan weer als inkomen.",
     "transfer": "Overboeking",
-    "illGetThisBack": "Dit krijg ik terug (voorgeschoten)"
+    "illGetThisBack": "Dit krijg ik terug (voorgeschoten)",
+    "expectedIncome": "Verwacht inkomen",
+    "recognizeAutomatically": "Automatisch herkennen",
+    "noneExtraIncome": "Geen: extra inkomen"
   },
   "updates": {
     "andEarlierVersions_one": "En {{count}} eerdere versie, zie GitHub.",

@@ -30,6 +30,9 @@ def get_month(conn, _, __, query):
     data = {**budgets.month_data(conn, month, exclude)}  # a copy: month_data's result is shared
     data["outlook"] = outlook.month_outlook(conn, month, data)
     data["advances"] = budgets.open_advances(conn)  # of every month: what's still to be paid back
+    # The expected income of the month, to choose from for income in the transaction dialog.
+    data["income_plans"] = [{"id": p["id"], "name": p["name"]} for p in outlook.plans(conn)
+                            if p["kind"] == "income" and outlook.falls_in(p, month)]
     return data
 
 
@@ -105,6 +108,14 @@ def save_transaction(conn, transaction_id, body, _):
         "INSERT INTO reimbursements (expense_id, advance_id, amount_cents) VALUES (?, ?, ?)",
         [(transaction_id, *r) for r in repays],
     )
+    if kind != "income" or "plan" in body:
+        # Which expected income this is: "auto" (or left out) recognizes it by name, None is none.
+        conn.execute("DELETE FROM income_links WHERE expense_id = ?", (transaction_id,))
+        plan = body.get("plan", "auto") if kind == "income" else "auto"
+        if plan != "auto":
+            if plan is not None and not conn.execute("SELECT 1 FROM plans WHERE id = ? AND kind = 'income'", (plan,)).fetchone():
+                raise ApiError("errors.planGone")
+            conn.execute("INSERT INTO income_links (expense_id, plan_id) VALUES (?, ?)", (transaction_id, plan))
     return {"ok": True}
 
 
@@ -321,7 +332,14 @@ def delete_balance_check(conn, check_id, _, __):
 # ---- Plans and projection ----
 
 def list_plans(conn, _, __, ___):
-    return outlook.plans(conn)
+    """The plans, each with its amount this month (`current`: the latest amount once it started)
+    and, for expected income this month, what came in for it (`received`, `received_date`)."""
+    now = current_month()
+    found = {p["id"]: p for p in outlook.received_by_plan(conn, now, budgets.month_data(conn, now))["plans"]}
+    return [{**p, "current": outlook.amount_at(p, max(now, p["start_month"])), "due_now": p["id"] in found,
+             "received": found[p["id"]]["received"] if p["id"] in found else 0,
+             "received_date": found[p["id"]]["date"] if p["id"] in found else None}
+            for p in outlook.plans(conn)]
 
 
 def income_total(conn, _, __, ___):
