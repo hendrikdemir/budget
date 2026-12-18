@@ -332,11 +332,12 @@ def delete_balance_check(conn, check_id, _, __):
 # ---- Plans and projection ----
 
 def list_plans(conn, _, __, ___):
-    """The plans, each with its amount this month (`current`: the latest amount once it started)
-    and, for expected income this month, what came in for it (`received`, `received_date`)."""
+    """The plans, each with its amount this month (`current`: the latest amount once it started,
+    which applies from `since`) and, for expected income this month, what came in for it (`received`, `received_date`)."""
     now = current_month()
     found = {p["id"]: p for p in outlook.received_by_plan(conn, now, budgets.month_data(conn, now))["plans"]}
-    return [{**p, "current": outlook.amount_at(p, max(now, p["start_month"])), "due_now": p["id"] in found,
+    since = lambda p: max([p["start_month"]] + [c["start_month"] for c in p["changes"] if c["start_month"] <= now])
+    return [{**p, "current": outlook.amount_at(p, max(now, p["start_month"])), "since": since(p), "due_now": p["id"] in found,
              "received": found[p["id"]]["received"] if p["id"] in found else 0,
              "received_date": found[p["id"]]["date"] if p["id"] in found else None}
             for p in outlook.plans(conn)]

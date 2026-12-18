@@ -168,11 +168,12 @@ bufferForm.onsubmit = once(async (e) => {
 // ---- Plans (expected income and planned expenses) ----
 // After a change, load() the month again: "Ready for next month?" on the overview and the
 // income in Edit budgets count on the plans, and it re-renders this page too (data-changed).
+// From the month the amount shown applies (`since`), not the plan's first month.
 function planPeriod(p) {
   const short = (m) => monthName(m, "short");
   if (p.end_month === p.start_month) return short(p.start_month);
   const how = p.every_months > 1 ? t("outlook.everyMonths", { n: p.every_months }) : t("outlook.monthly");
-  return p.end_month ? `${how}, ${short(p.start_month)} – ${short(p.end_month)}` : t("outlook.from", { how, month: short(p.start_month) });
+  return p.end_month ? `${how}, ${short(p.since)} – ${short(p.end_month)}` : t("outlook.from", { how, month: short(p.since) });
 }
 // The months a plan falls in, from `start` every `every` months until `end` (at most `max`).
 function planMonths(start, end, every, max = 24) {

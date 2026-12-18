@@ -193,7 +193,8 @@ class IncomePerPlan(AppTest):
         api.add_plan_change(self.conn, None, {"plan_id": self.ids["Salary (Acme)"], "start_month": "2026-11", "amount": 260000}, None)
         self.income(285000, "Acme")
         salary = next(p for p in api.list_plans(self.conn, None, None, None) if p["name"] == "Salary (Acme)")
-        self.assertEqual((salary["current"], salary["received"], salary["received_date"]), (260000, 285000, "2026-11-15"))
+        self.assertEqual((salary["current"], salary["since"], salary["received"], salary["received_date"]),
+                         (260000, "2026-11", 285000, "2026-11-15"))
         self.assertEqual(api.income_total(self.conn, None, None, None)["to_come"], 62000)
 
     def test_the_choice_is_kept_with_the_transaction(self):
