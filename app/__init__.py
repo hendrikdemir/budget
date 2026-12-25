@@ -9,4 +9,4 @@ Modules:
 - api:      HTTP API handlers and routes
 """
 
-VERSION = "0.13.0"  # shown in Settings and used for the Mac app
+VERSION = "0.14.0"  # shown in Settings and used for the Mac app
