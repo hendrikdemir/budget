@@ -2,6 +2,7 @@
 // paid for someone else that you get back). Expenses and income
 // can be split over several budgets; the dialog previews each budget's effect. Income can pay
 // advances back: that part of it isn't income.
+import { ACCOUNTS, balances } from "./accounts.js";
 import { combobox, datePicker } from "./controls.js";
 import {
   currencySymbol, currentMonth, example, inputAmount, isoDate, money, monthName, monthOnly, parseAmount, shortDate,
@@ -14,11 +15,14 @@ import { $, api, confirmDialog, once, toast } from "./ui.js";
 
 const form = $("#add-form");
 let editing = null; // the transaction being edited, or null when adding
-let kind = "expense"; // "expense", "income", "advance", or a transfer: "save" (to savings) or "withdraw"
+let kind = "expense"; // "expense", "income", "advance", or a transfer: "save" (to savings), "withdraw", "cash" (taken out) or "deposit"
 let splitMode = false;
 let dialogData = null; // month data for the month of the transaction's date
 
-const isTransferKind = () => kind === "save" || kind === "withdraw";
+// Each transfer: from which account to which. The bank account is always one of them.
+const FLOWS = { save: ["bank", "savings"], withdraw: ["savings", "bank"], cash: ["bank", "cash"], deposit: ["cash", "bank"] };
+const SWAPPED = { save: "withdraw", withdraw: "save", cash: "deposit", deposit: "cash" };
+const isTransferKind = () => isTransfer({ kind });
 
 // ---- Paying advances back (income) ----
 // The advances this income can pay back: those still open, and those it already pays back
@@ -194,6 +198,7 @@ function updateSplits() {
   splitRows().forEach((r) => (r.querySelector(".split-amount").placeholder = rest > 0 ? t("transaction.rest", { amount: inputAmount(rest) }) : t("common.amount")));
   renderRepays();
   renderImpact();
+  renderFlow();
 }
 
 function renderImpact() {
@@ -268,6 +273,7 @@ $("#leftover-hint").onclick = (e) => {
   if (!btn) return;
   form.amount.value = inputAmount(Number(btn.dataset.amount));
   clearError("amount");
+  renderFlow();
 };
 
 $("#add-split").onclick = () => {
@@ -312,7 +318,28 @@ function clearError(name) {
   el.closest(".field").classList.remove("invalid");
 }
 
-// Labels and fields that differ between expenses, income and savings transfers.
+// A transfer's two accounts, with their balance now or, for a new one, what it becomes.
+function renderFlow() {
+  if (!isTransferKind()) return;
+  document.querySelectorAll("#transfer-account button").forEach((b) => b.classList.toggle("active", FLOWS[kind].includes(b.dataset.account)));
+  $("#flow-swap").classList.toggle("turned", FLOWS[kind][1] === "bank");
+  const amount = parseAmount(form.amount.value);
+  FLOWS[kind].forEach((account, i) => {
+    const side = $(i ? "#flow-to" : "#flow-from"), out = side.querySelector(".flow-balance");
+    side.querySelector(".flow-name").textContent = ACCOUNTS[account];
+    const { start_date: since, expected } = balances[account] || {};
+    // Cash starts by itself with the first withdrawal, from nothing.
+    const now = expected ?? (account === "cash" && !since ? 0 : null);
+    // The balance is today's: a transfer already in it, before it began or still to come doesn't change it.
+    const counts = !editing && amount > 0 && form.date.value <= isoDate(new Date()) && (!since || form.date.value >= since);
+    const after = now === null ? 0 : now + (i ? amount : -amount);
+    out.classList.toggle("after", now !== null && counts);
+    out.classList.toggle("negative", now !== null && counts && after < 0);
+    out.textContent = now === null ? "" : counts ? t("transaction.becomes", { amount: money(after) }) : money(now);
+  });
+}
+
+// Labels and fields that differ between expenses, income and transfers.
 function applyKind() {
   const income = kind === "income", transfer = isTransferKind(), advance = kind === "advance";
   const titles = transfer ? [t("transaction.editTransfer"), t("transaction.newTransfer"), t("transaction.addTransfer")]
@@ -323,7 +350,12 @@ function applyKind() {
   document.querySelectorAll("#kind-options button").forEach((b) => b.classList.toggle("active", b.dataset.kind === (transfer ? "transfer" : advance ? "expense" : kind)));
   $("#advance-toggle").hidden = kind !== "expense" && !advance;
   form.advance.checked = advance;
-  document.querySelectorAll("#direction-options button").forEach((b) => b.classList.toggle("active", b.dataset.direction === kind));
+  // Paying in cash is offered once there is cash, and always with every feature on.
+  $("#cash-toggle").hidden = transfer || (isSimple() && !dialogData?.uses_cash && !form.cash.checked);
+  $("#cash-label").textContent = income ? t("transaction.receivedInCash") : t("transaction.paidInCash");
+  $("#cash-hint").hidden = kind !== "cash" && kind !== "deposit";
+  $("#cash-hint").textContent = kind === "cash" ? t("transaction.takingOutExplained") : t("transaction.depositExplained");
+  showCash();
   $("#transfer-field").hidden = !transfer;
   $("#payee-field").hidden = transfer;
   $("#budget-field").hidden = transfer || advance;
@@ -340,6 +372,11 @@ function applyKind() {
   clearError("payee");
   updateSplits();
 }
+// Cash never leaves the bank on another day.
+function showCash() {
+  $(".paid-field").hidden = !isTransferKind() && form.cash.checked;
+}
+form.cash.onchange = showCash;
 form.advance.onchange = () => {
   kind = form.advance.checked ? "advance" : "expense";
   applyKind();
@@ -349,9 +386,14 @@ $("#kind-options").onclick = (e) => {
   kind = e.target.dataset.kind === "transfer" ? "save" : e.target.dataset.kind;
   applyKind();
 };
-$("#direction-options").onclick = (e) => {
-  if (!e.target.dataset.direction) return;
-  kind = e.target.dataset.direction;
+$("#transfer-account").onclick = (e) => {
+  const account = e.target.dataset.account;
+  if (!account) return;
+  kind = Object.keys(FLOWS).find((k) => FLOWS[k].includes(account) && (FLOWS[k][0] === "bank") === (FLOWS[kind][0] === "bank"));
+  applyKind();
+};
+$("#flow-swap").onclick = () => {
+  kind = SWAPPED[kind];
   applyKind();
 };
 
@@ -374,6 +416,7 @@ export async function openTransaction(transaction = null, newKind = "expense", p
     form.amount.value = inputAmount(transaction.amount);
     form.payee.value = transaction.payee;
     form.description.value = transaction.description;
+    form.cash.checked = transaction.account === "cash";
     date.set(transaction.date);
     showPaidDate(transaction.paid_date);
     $(".paid-field").classList.toggle("keep", !!transaction.paid_date); // shown with only the basics too, when it has one
@@ -428,7 +471,7 @@ form.onsubmit = once(async (e) => {
   }
 
   const body = {
-    kind, date: form.date.value, paid_date: form.paid_date.value || null, amount: total, payee: payee.value, description: form.description.value,
+    kind, account: !transfer && form.cash.checked ? "cash" : "bank", date: form.date.value, paid_date: form.paid_date.value || null, amount: total, payee: payee.value, description: form.description.value,
     // Parts without a budget stay uncategorized: whatever the splits don't cover.
     splits: transfer || kind === "advance" ? [] : parts.filter((p) => p.line).map((p) => ({ ...lineBody(p.line), amount: p.amount })),
     repays,
@@ -439,7 +482,8 @@ form.onsubmit = once(async (e) => {
   $("#expense-dialog").close();
   const params = { amount: money(total), payee: payee.value };
   toast(editing ? t("transaction.changesSaved")
-    : transfer ? (kind === "save" ? t("transaction.movedToSavings", params) : t("transaction.movedFromSavings", params))
+    : kind === "save" ? t("transaction.movedToSavings", params) : kind === "withdraw" ? t("transaction.movedFromSavings", params)
+    : kind === "cash" ? t("transaction.tookOutCash", params) : kind === "deposit" ? t("transaction.depositedCash", params)
     : kind === "income" ? t("transaction.addedFrom", params) : kind === "advance" ? t("transaction.addedAdvance", params) : t("transaction.addedAt", params));
   state.month = form.date.value.slice(0, 7);
   load();

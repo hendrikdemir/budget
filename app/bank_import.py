@@ -12,6 +12,9 @@ Any other bank's CSV is read by CsvReader: it recognises the date, amount, name 
 description columns by their names and contents (`guess_columns()`), or uses the columns the
 user chose once for files like it (saved per header in the `import_columns` setting).
 
+Cash taken out of (or put into) the bank is marked `cash`: it's suggested as that instead of
+an expense (or income), unless its payee was booked on a budget before.
+
 `preview()` adds suggestions from what's already in Budget: the known payee name and the
 budget it was last booked on, an advance that money coming in probably pays back, and
 transactions that look like they were added already.
@@ -44,6 +47,12 @@ def savings(*texts):
     return any(re.search(r"spaarrekening|\bsparen\b|\bsavings\b", t or "", re.I) for t in texts)
 
 
+def takes_cash(*texts):
+    """Does a name or description say it's cash taken from or put into a cash machine?"""
+    return any(re.search(r"geldautomaat|geldmaat|geldopname|contante? (opname|storting)|\bATM\b|cash (withdrawal|deposit)", t or "", re.I)
+               for t in texts)
+
+
 def tidy_name(name):
     """Names from card terminals are often in capitals: "CORNER GROCER 0042" -> "Corner Grocer 0042"."""
     name = re.sub(r"\s+", " ", name).strip()
@@ -67,8 +76,10 @@ class IngReader:
             name = row["Naam / Omschrijving"]
             out = row["Af Bij"].strip().lower() == "af"
             card = row.get("Code") == "BA" or row.get("Mutatiesoort") == "Betaalautomaat"
+            # GM: cash machine, PK: taken out at an office, ST: cash put in.
+            cash = row.get("Code") in ("GM", "PK", "ST") or row.get("Mutatiesoort") == "Geldautomaat"
             # A card payment says when you paid: "Datum: 31-10-2026" (booked the next day).
-            paid_on = re.search(r"\bDatum: (\d{2})-(\d{2})-(\d{4})", notes) if card else None
+            paid_on = re.search(r"\bDatum: (\d{2})-(\d{2})-(\d{4})", notes) if card or cash else None
             day = f"{paid_on[3]}-{paid_on[2]}-{paid_on[1]}" if paid_on else booked
             savings = "spaarrekening" in name.lower() or re.match(r"(Naar|Van) .*spaarrekening", notes, re.I)
             if savings:
@@ -87,6 +98,7 @@ class IngReader:
                 "kind": kind,
                 "payee": "" if savings else tidy_name(name),
                 "description": described[1].strip() if described and not card else "",
+                "cash": cash and not savings,
             })
         return found
 
@@ -99,10 +111,11 @@ class IngReader:
 class BudgetReader:
     """Budget's own CSV export (app/export.py): a row per part of a transaction, with the
     budget by name. Rows of one transaction follow each other and share everything but
-    Category, Item and Amount."""
+    Category, Item and Amount. `Account` is missing in exports from before cash was tracked."""
     name = "Budget"
     columns = ("Date", "Left bank", "Type", "Payee", "Note", "Category", "Item", "Amount", "Total")
-    KINDS = {"Expense": "expense", "Income": "income", "To savings": "save", "From savings": "withdraw", "Advance": "advance"}
+    KINDS = {"Expense": "expense", "Income": "income", "To savings": "save", "From savings": "withdraw", "Advance": "advance",
+             "Cash withdrawal": "cash", "Cash deposit": "deposit"}
 
     def matches(self, header):
         return all(c in header for c in self.columns)
@@ -116,13 +129,13 @@ class BudgetReader:
     def read(self, rows):
         found, last, rest = [], None, 0
         for row in rows:
-            same = ("Date", "Left bank", "Type", "Payee", "Note", "Total")
+            same = ("Date", "Left bank", "Type", "Payee", "Note", "Total", "Account")
             # The part of income that paid an advance back has a row of its own: it comes in as
             # income (which advance it paid back isn't in the file).
             repaid = row["Type"].strip() == "Reimbursement"
             if repaid:
                 row = {**row, "Type": "Income"}
-            key = tuple(row[c] for c in same)
+            key = tuple(row.get(c) for c in same)
             # A transaction's rows add up to its total: once they do, the next row starts a new
             # one, even if it looks the same (two coffees at the same place on one day).
             if key != last or rest <= 0:
@@ -130,7 +143,8 @@ class BudgetReader:
                 date.fromisoformat(day)  # a ValueError for anything else
                 found.append({"date": day, "paid_date": left if left and left != day else None,
                               "amount": cents(row["Total"]), "kind": self.KINDS[row["Type"].strip()],
-                              "payee": self.text(row["Payee"]), "description": self.text(row["Note"]), "parts": []})
+                              "payee": self.text(row["Payee"]), "description": self.text(row["Note"]), "parts": [],
+                              "account": "cash" if (row.get("Account") or "").strip() == "Cash" else "bank"})
                 last, rest = key, found[-1]["amount"]
             amount = cents(row["Amount"]) if (row["Amount"] or "").strip() else rest
             rest -= amount
@@ -264,6 +278,7 @@ class CsvReader:
                 "kind": ("save" if out else "withdraw") if saved else ("expense" if out else "income"),
                 "payee": "" if saved else tidy_name(name),
                 "description": "" if notes == name else notes,
+                "cash": not saved and takes_cash(name, notes),
             })
         return [t for t in found if t["amount"]]
 
@@ -389,18 +404,24 @@ def preview(conn, data, known_payees, columns=None):
                 t["line"] = f"a{match['id']}"
                 advances = [a for a in advances if a is not match]
 
+    for t in found:
+        if t.pop("cash", False) and not t.get("line"):
+            t["line"] = "cash" if t["kind"] == "expense" else "deposit"
+
     # Already in Budget: the same kind and amount, within a few days. Each match is used once.
-    # Money going out may have been added as an advance.
+    # Money going out may have been added as an advance or as cash taken out. What was paid in
+    # cash never shows up at the bank.
     used = set()
     for t in found:
         days = [d for d in (t["date"], t["paid_date"]) if d]
         start = (date.fromisoformat(min(days)) - timedelta(days=3)).isoformat()
         end = (date.fromisoformat(max(days)) + timedelta(days=3)).isoformat()
-        kinds = ("expense", "advance") if t["kind"] in ("expense", "advance") else (t["kind"], t["kind"])
+        same = next((k for k in (("expense", "advance", "cash"), ("income", "deposit")) if t["kind"] in k), (t["kind"],))
+        account = t.setdefault("account", "bank")
         for r in conn.execute(
-            "SELECT id, date, payee FROM expenses WHERE kind IN (?, ?) AND amount_cents = ? AND "
+            f"SELECT id, date, payee FROM expenses WHERE kind IN ({', '.join('?' * len(same))}) AND account = ? AND amount_cents = ? AND "
             "(date BETWEEN ? AND ? OR paid_date BETWEEN ? AND ?) ORDER BY ABS(julianday(date) - julianday(?))",
-            (*kinds, t["amount"], start, end, start, end, t["date"]),
+            (*same, account, t["amount"], start, end, start, end, t["date"]),
         ):
             if r["id"] not in used:
                 used.add(r["id"])
@@ -433,7 +454,7 @@ def preview(conn, data, known_payees, columns=None):
                             "amount": p["amount"]} for l, p in known]
     advances = open_advances(conn)["items"]
     for t in found:
-        if t.get("line") not in lines and not (t.get("line") or "").startswith("a"):
+        if t.get("line") not in lines and t.get("line") not in ("cash", "deposit") and not (t.get("line") or "").startswith("a"):
             t["line"] = None
     ordered = sorted(lines.values(), key=lambda l: (l.get("group") or l["label"], "group" in l, l["label"]))
     # `advances`: the advances still open, for money coming in to pay back ("a<id>").

@@ -84,6 +84,12 @@
         <span class="balance-status muted"></span>
         <span class="balance-action" data-i18n="common.check"></span>
       </button>
+      <button class="account-row" data-account="cash">
+        <span class="label" data-i18n="common.cash"></span>
+        <span class="balance-amount"></span>
+        <span class="balance-status muted"></span>
+        <span class="balance-action" data-i18n="common.check"></span>
+      </button>
     </section>
 
     <section class="card advances" id="advances" hidden>
@@ -347,18 +353,36 @@
           </div>
         </div>
         <div class="field wide" id="transfer-field" hidden>
-          <span class="label" data-i18n="transaction.direction"></span>
-          <div class="segmented" id="direction-options">
-            <button type="button" data-direction="save" data-i18n="common.toSavings"></button>
-            <button type="button" data-direction="withdraw" data-i18n="common.fromSavings"></button>
+          <span class="label" data-i18n="transaction.betweenBankAnd"></span>
+          <div class="segmented" id="transfer-account">
+            <button type="button" data-account="savings" data-i18n="common.savings"></button>
+            <button type="button" data-account="cash" data-i18n="common.cash"></button>
+          </div>
+          <div class="flow">
+            <div class="flow-side" id="flow-from">
+              <span class="flow-label" data-i18n="transaction.from"></span>
+              <b class="flow-name"></b>
+              <span class="flow-balance"></span>
+            </div>
+            <button type="button" class="flow-swap" id="flow-swap" data-i18n-aria-label="transaction.swapDirection" data-i18n-title="transaction.swapDirection"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5.5h10M10 2.5l3 3-3 3M13 10.5H3M6 7.5l-3 3 3 3"/></svg></button>
+            <div class="flow-side to" id="flow-to">
+              <span class="flow-label" data-i18n="transaction.to"></span>
+              <b class="flow-name"></b>
+              <span class="flow-balance"></span>
+            </div>
           </div>
           <div id="leftover-hint" class="leftover-hint"></div>
+          <p id="cash-hint" class="advance-hint muted" hidden></p>
         </div>
         <label class="field wide" id="payee-field">
           <span class="label"><span id="payee-label" data-i18n="common.paidTo"></span> <span class="req" data-i18n-aria-label="common.required">*</span></span>
           <input name="payee" data-i18n-placeholder="transaction.eGSupermarket">
           <span class="error" data-error="payee"></span>
         </label>
+        <div class="field wide advance-toggle" id="cash-toggle">
+          <label class="check-label"><input type="checkbox" name="cash"> <span id="cash-label" data-i18n="transaction.paidInCash"></span></label>
+          <button type="button" class="help-tip" data-help="cash">?</button>
+        </div>
         <div class="field wide advance-toggle full-only" id="advance-toggle">
           <label class="check-label"><input type="checkbox" name="advance"> <span data-i18n="transaction.illGetThisBack"></span></label>
           <button type="button" class="help-tip" data-help="advances">?</button>
@@ -466,10 +490,10 @@
     </div>
     <div id="balance-summary" class="balance-summary"></div>
     <form id="check-form" novalidate>
-      <p class="muted hint" data-i18n="accounts.enterWhatYourBankShows"></p>
+      <p class="muted hint" id="check-hint" data-i18n="accounts.enterWhatYourBankShows"></p>
       <div class="fields">
         <label class="field">
-          <span class="label"><span data-i18n="accounts.balanceInYourBank"></span> <span class="req" data-i18n-aria-label="common.required">*</span></span>
+          <span class="label"><span id="check-label" data-i18n="accounts.balanceInYourBank"></span> <span class="req" data-i18n-aria-label="common.required">*</span></span>
           <span class="money-input"><span class="currency"></span><input name="amount" inputmode="decimal" placeholder="0.00"></span>
           <span class="error" data-error="check"></span>
         </label>

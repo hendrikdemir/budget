@@ -24,18 +24,18 @@ class TransactionsCsv(AppTest):
         name, rows = self.rows()
         self.assertEqual(name, "Budget transactions 2026-11.csv")
         self.assertEqual(rows[1:], [
-            "2026-11-01,2026-11-01,Income,Employer,,,,2500.00,2500.00",
-            "2026-11-07,2026-11-07,Expense,'=Shop,,Groceries,Food,-46.32,-48.31",
-            "2026-11-07,2026-11-07,Expense,'=Shop,,Groceries,Household,-1.99,-48.31",
+            "2026-11-01,2026-11-01,Income,Employer,,,,2500.00,2500.00,Bank",
+            "2026-11-07,2026-11-07,Expense,'=Shop,,Groceries,Food,-46.32,-48.31,Bank",
+            "2026-11-07,2026-11-07,Expense,'=Shop,,Groceries,Household,-1.99,-48.31,Bank",
         ])
 
     def test_decimal_comma_uses_semicolons_and_all_months(self):
         _, rows = self.rows("", ",")
         self.assertEqual(len(rows), 5)
-        self.assertEqual(rows[1], "2026-10-31;2026-10-31;Expense;Shop;;;;-10,00;-10,00")
+        self.assertEqual(rows[1], "2026-10-31;2026-10-31;Expense;Shop;;;;-10,00;-10,00;Bank")
 
     def test_only_the_chosen_transactions(self):
         ids = {r["id"] for r in self.conn.execute("SELECT id FROM expenses WHERE payee = 'Employer'")}
         name, data = export.transactions_csv(self.conn, "", ".", ids)
         self.assertEqual(name, "Budget transactions (1).csv")
-        self.assertEqual(data.decode("utf-8-sig").splitlines()[1:], ["2026-11-01,2026-11-01,Income,Employer,,,,2500.00,2500.00"])
+        self.assertEqual(data.decode("utf-8-sig").splitlines()[1:], ["2026-11-01,2026-11-01,Income,Employer,,,,2500.00,2500.00,Bank"])

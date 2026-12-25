@@ -29,6 +29,7 @@ def get_month(conn, _, __, query):
     exclude = int(first(query, "exclude")) if first(query, "exclude") else None
     data = {**budgets.month_data(conn, month, exclude)}  # a copy: month_data's result is shared
     data["outlook"] = outlook.month_outlook(conn, month, data)
+    data["uses_cash"] = accounts.starting_point(conn, "cash")[0] is not None
     data["advances"] = budgets.open_advances(conn)  # of every month: what's still to be paid back
     # The expected income of the month, to choose from for income in the transaction dialog.
     data["income_plans"] = [{"id": p["id"], "name": p["name"]} for p in outlook.plans(conn)
@@ -41,12 +42,13 @@ def list_transactions(conn, _, __, query):
 
 
 def save_transaction(conn, transaction_id, body, _):
-    """Create (no id) or replace an expense, income, savings transfer or advance (money paid
-    for someone else that you get back). Splits may cover only part of the amount, or none of
+    """Create (no id) or replace an expense, income, advance (money paid for someone else that
+    you get back) or a transfer to or from savings or cash. `account` "cash": paid in cash. Splits may cover only part of the amount, or none of
     it: the rest is uncategorized (or unallocated income). Income may pay advances back:
     `repays`: [{advance_id, amount}]; that part isn't income."""
-    kind = body.get("kind") if body.get("kind") in ("income", "save", "withdraw", "advance") else "expense"
-    transfer = kind in ("save", "withdraw")
+    kind = body.get("kind") if body.get("kind") in ("income", "advance", *accounts.TRANSFERS) else "expense"
+    transfer = kind in accounts.TRANSFERS
+    account = "cash" if body.get("account") == "cash" and not transfer else "bank"
     day = clean_date(body.get("date"))
     payee = "" if transfer else str(body.get("payee", "")).strip()
     if not payee and not transfer:
@@ -86,16 +88,16 @@ def save_transaction(conn, transaction_id, body, _):
     if sum(s[2] for s in splits) + sum(r[1] for r in repays) > amount:
         raise ApiError("errors.repaysTooHigh")
     paid_date = clean_date(body["paid_date"]) if body.get("paid_date") else None
-    if paid_date == day:
+    if paid_date == day or account == "cash":  # cash never leaves the bank on another day
         paid_date = None
-    values = (day, amount, payee, str(body.get("description", "")).strip(), kind, paid_date)
+    values = (day, amount, payee, str(body.get("description", "")).strip(), kind, paid_date, account)
     if transaction_id is None:
         transaction_id = conn.execute(
-            "INSERT INTO expenses (date, amount_cents, payee, description, kind, paid_date) VALUES (?, ?, ?, ?, ?, ?)", values
+            "INSERT INTO expenses (date, amount_cents, payee, description, kind, paid_date, account) VALUES (?, ?, ?, ?, ?, ?, ?)", values
         ).lastrowid
     else:
         conn.execute(
-            "UPDATE expenses SET date = ?, amount_cents = ?, payee = ?, description = ?, kind = ?, paid_date = ? WHERE id = ?",
+            "UPDATE expenses SET date = ?, amount_cents = ?, payee = ?, description = ?, kind = ?, paid_date = ?, account = ? WHERE id = ?",
             (*values, transaction_id),
         )
         conn.execute("DELETE FROM splits WHERE expense_id = ?", (transaction_id,))
@@ -161,8 +163,8 @@ def bank_import_preview(conn, _, body, query):
 def bank_import_add(conn, _, body, __):
     """Add the reviewed transactions, all or none. Each may name one budget line for its full
     amount, or `splits`: [{line, amount}]. For money going out, the line "advance" makes it an
-    advance (money you get back); for money coming in, "a<id>" pays that advance back (as far as
-    it's still open; the rest is income)."""
+    advance (money you get back) and "cash" money taken out; for money coming in, "deposit" is cash
+    put into the bank, and "a<id>" pays that advance back (as far as it's still open; the rest is income)."""
     items = body.get("transactions") or []
     for t in items:
         line = str(t.get("line") or "")
@@ -171,7 +173,10 @@ def bank_import_add(conn, _, body, __):
         splits = [{"item_id" if p["line"][0] == "i" else "category_id": int(p["line"][1:]), "amount": p.get("amount")}
                   for p in parts if re.fullmatch(r"[ic]\d+", str(p.get("line") or "")) and t.get("kind") in ("expense", "income")]
         kind, repays = t.get("kind"), []
-        if line == "advance" and kind == "expense":
+        if (line, kind) in (("cash", "expense"), ("deposit", "income")):
+            kind = line
+            t = {**t, "description": t.get("description") or t.get("payee")}  # a transfer has no payee: keep where it was
+        elif line == "advance" and kind == "expense":
             kind = "advance"
         elif re.fullmatch(r"a\d+", line) and kind == "income":
             advance = budgets.open_advance(conn, int(line[1:]))

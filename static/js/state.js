@@ -21,6 +21,7 @@ export const splitKey = (s) => (s.item_id ? `i${s.item_id}` : `c${s.category_id}
 // The part of a transaction not on any budget line (nor, for income, paying an advance back).
 export const repaid = (t) => (t.repays || []).reduce((sum, r) => sum + r.amount, 0);
 export const uncategorized = (t) => t.amount - repaid(t) - t.splits.reduce((sum, s) => sum + s.amount, 0);
-export const isTransfer = (t) => t.kind === "save" || t.kind === "withdraw";
+const TRANSFERS = ["save", "withdraw", "cash", "deposit"];
+export const isTransfer = (t) => TRANSFERS.includes(t.kind);
 // Simple mode (Settings › Mode): only the basics are shown. Extended mode shows every feature.
 export const isSimple = () => state.settings.mode !== "full";

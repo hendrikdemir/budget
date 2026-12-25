@@ -27,7 +27,16 @@
     "startingBalanceSaved": "Starting balance saved",
     "theBalanceDoesntMatch": "The balance doesn't match",
     "theBalanceMatches": "✓ The balance matches",
-    "yourBalanceAtTheStart": "Your balance at the start of a day. Everything you add from that day on is counted on top of it, so you don't need to enter older transactions."
+    "yourBalanceAtTheStart": "Your balance at the start of a day. Everything you add from that day on is counted on top of it, so you don't need to enter older transactions.",
+    "lessCash": "{{amount}} less than expected — you may have forgotten a cash expense",
+    "moreCash": "{{amount}} more than expected — you may have forgotten to add cash you took out or received",
+    "moreCashSpent": "More cash spent than you had: add the cash you took out, or a starting balance",
+    "expectedTodayNotCounted": "Expected today · not counted yet",
+    "matchedYourCashOn": "✓ Matched your cash on {{date}}",
+    "howCashIsCounted": "{{amount}} at the start of {{date}}, plus cash you took out or received since, minus what you paid in cash or deposited.",
+    "countYourCash": "Count your cash now and then, to see whether all your cash expenses are registered.",
+    "cashYouHave": "Cash you have",
+    "firstEnterYourCash": "Enter how much cash you have. Or just add cash you take out as a transfer: Budget then counts it by itself."
   },
   "app": {
     "history": "History",
@@ -177,7 +186,10 @@
     "transactionCount_one": "{{count}} transaction",
     "transactionCount_other": "{{count}} transactions",
     "youCanTakeItFrom": "You can take it from your savings once your income is in.",
-    "advance": "Reimbursable"
+    "advance": "Reimbursable",
+    "cash": "Cash",
+    "takeOutCash": "Take out cash",
+    "depositCash": "Deposit cash"
   },
   "errors": {
     "amountAboveZero": "Enter an amount above zero, like {12.50}.",
@@ -197,7 +209,7 @@
     "generic": "Something went wrong. Reload the page and try again.",
     "importEmpty": "This file has no transactions in it.",
     "importFailed": "{{payee}} on {{date}}: {{error}} Nothing was added yet.",
-    "importTransferFailed": "The savings transfer on {{date}}: {{error}} Nothing was added yet.",
+    "importTransferFailed": "The transfer on {{date}}: {{error}} Nothing was added yet.",
     "importUnknownFile": "This file isn't a bank export Budget can read. Download your transactions from your bank as CSV and try again.",
     "importUnreadable": "This {{bank}} file has something Budget doesn't understand, so nothing was read. Export it again as CSV and try once more.",
     "inUse": "This can't be deleted because transactions are booked on it. Move those transactions to another budget or delete them first.",
@@ -254,11 +266,12 @@
     "free": "What you can spend from your savings without dropping below your safety buffer, now or in any month ahead.",
     "noBudget": "Spending you didn't put on a budget. It still counts: it comes on top of your budgets.",
     "outlook": "The Outlook looks a year ahead: your expected income, your budgets and planned costs like a holiday, and what that means for your savings each month.",
-    "ready": "In the last week of the month, Budget checks whether your bank account will hold next month's budgets, counting the income you still expect this month and the planned costs you still have to pay.",
+    "ready": "In the last week of the month, Budget checks whether you'll have enough for next month's budgets in your bank account and cash, counting the income you still expect this month and the planned costs you still have to pay.",
     "startingPoint": "The balance you start from. You don't need to enter older transactions: everything you add from that day on is counted on top of it.",
     "whatDoesThisMean": "What does this mean?",
     "advances": "Reimbursable: an expense for someone else that you get back. It comes off your balance, but doesn't count in your spending or budgets. When the money comes back, tick it with that income: that part doesn't count as income.",
-    "incomePlan": "Which of your expected income this is. Once it's in, Budget stops expecting it this month, also when it's more or less than planned. Automatically, Budget goes by the name of who paid you or the description, or by what you chose for them before."
+    "incomePlan": "Which of your expected income this is. Once it's in, Budget stops expecting it this month, also when it's more or less than planned. Automatically, Budget goes by the name of who paid you or the description, or by what you chose for them before.",
+    "cash": "Taking out cash isn't spending: you still have the money. What you pay in cash is spending, and comes off your cash instead of your bank account."
   },
   "history": {
     "asOneBudget": "As one budget",
@@ -284,7 +297,8 @@
     "thisMonthIsAddedOnce": "This month is added once it's over.",
     "usuallyMoneyLeft": "Usually money left",
     "usuallyOver": "Usually over",
-    "whatWasSpentInThese": "What was spent in these months, against their budgets added up (without leftovers carried over)."
+    "whatWasSpentInThese": "What was spent in these months, against their budgets added up (without leftovers carried over).",
+    "theExpectedCashAtThe": "The cash you should have had at the end of the month."
   },
   "import": {
     "addCount_one": "Add {{count}} transaction",
@@ -322,7 +336,9 @@
     "whichColumnIsWhich": "Which column is which?",
     "advanceOption": "Reimbursable (you get it back)",
     "paysBackGroup": "Pays back what you advanced",
-    "paysBack": "Pays back {{payee}}"
+    "paysBack": "Pays back {{payee}}",
+    "cashOption": "Cash taken out (not spending)",
+    "depositOption": "Cash deposited (not income)"
   },
   "outlook": {
     "addExpectedIncome": "Add expected income",
@@ -426,8 +442,8 @@
     "allTransactions": "All transactions",
     "anItemIsOverBudget": "An item is over budget",
     "anyMonth": "any month",
-    "bankBalanceOn": "Bank balance on {{date}}",
-    "bankBalanceToday": "Bank balance today",
+    "bankBalanceOn": "Balance on {{date}}",
+    "bankBalanceToday": "Balance today",
     "budget": "{{month}} budget",
     "budgetAlreadyPaid": "{{budget}} budget − {{paid}} already paid",
     "budgetsOf": "Budgets: {{spent}} of {{budget}} · {{left}}",
@@ -532,7 +548,10 @@
     "advanceRepaid": "paid back",
     "advancePartlyOpen": "{{amount}} still to get back",
     "advanceOpen": "to get back",
-    "transfers": "Transfers"
+    "transfers": "Transfers",
+    "cashTakenOut": "Cash taken out",
+    "cashDeposited": "Cash deposited",
+    "bankAndCash": "bank account and cash"
   },
   "settings": {
     "allYourDataInOne": "All your data in one file, to keep safe or to move to another computer.",
@@ -592,7 +611,6 @@
     "deletedExpense": "Deleted expense",
     "deletedIncome": "Deleted income",
     "deletedTransfer": "Deleted transfer",
-    "direction": "Direction",
     "divideOverBudgets": "+ Divide over budgets",
     "eGEmployer": "e.g. Employer",
     "eGSupermarket": "e.g. Supermarket",
@@ -650,7 +668,18 @@
     "illGetThisBack": "I'll get this back (reimbursable)",
     "expectedIncome": "Expected income",
     "recognizeAutomatically": "Recognize automatically",
-    "noneExtraIncome": "None: extra income"
+    "noneExtraIncome": "None: extra income",
+    "paidInCash": "Paid in cash",
+    "receivedInCash": "Received in cash",
+    "takingOutExplained": "It moves from your bank account to your cash, and isn't spending. Add what you pay with it as an expense paid in cash.",
+    "depositExplained": "It moves from your cash to your bank account, and isn't income.",
+    "tookOutCash": "Took out {{amount}} in cash",
+    "depositedCash": "Deposited {{amount}} in cash",
+    "betweenBankAnd": "Between your bank account and",
+    "from": "From",
+    "to": "To",
+    "swapDirection": "Swap direction",
+    "becomes": "becomes {{amount}}"
   },
   "updates": {
     "andEarlierVersions_one": "And {{count}} earlier version, see GitHub.",

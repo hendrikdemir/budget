@@ -82,6 +82,18 @@ def capture(url):
         page.keyboard.press("Escape")
         page.context.close()
 
+        # Taking out cash: from the bank account to cash.
+        page = page_for("light", height=1000)
+        page.click("#add-btn")
+        page.wait_for_selector("#expense-dialog[open]")
+        page.click('#kind-options [data-kind="transfer"]')
+        page.click('#transfer-account [data-account="cash"]')
+        page.fill("#add-form [name=amount]", "60")
+        page.locator("#expense-title").click()
+        page.wait_for_timeout(400)
+        page.locator("#expense-dialog").screenshot(path=OUT / "transfer.png")
+        page.context.close()
+
         # The savings development.
         page = page_for("dark", height=1000)
         page.click('.account-row[data-account="savings"]')

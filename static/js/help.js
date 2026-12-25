@@ -18,6 +18,7 @@ const HELP = {
   free: () => t("help.free"),
   outlook: () => t("help.outlook"),
   advances: () => t("help.advances"),
+  cash: () => t("help.cash"),
   incomePlan: () => t("help.incomePlan"),
 };
 

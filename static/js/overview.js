@@ -156,7 +156,8 @@ function renderResult() {
     return;
   }
   const awaiting = o.expected_income > 0 || o.no_income_yet;
-  const rows = [row(o.when === "past" ? t("overview.bankBalanceOn", { date: shortDate(o.end) }) : t("overview.bankBalanceToday"), money(o.balance))];
+  const rows = [row(o.when === "past" ? t("overview.bankBalanceOn", { date: shortDate(o.end) }) : t("overview.bankBalanceToday"), money(o.balance), "",
+    o.cash ? t("overview.bankAndCash") : "")];
   if (o.expected_income) rows.push(row(t("overview.incomeStillExpected"), money(o.expected_income), "", t("overview.fromYourOutlookPlans", { month: thisName })));
   if (o.expected_costs) rows.push(row(t("overview.plannedCostsStillToPay"), `− ${money(o.expected_costs)}`, "", t("overview.fromYourOutlookPlans", { month: thisName })));
   if (o.rest > 0) {
@@ -193,8 +194,8 @@ function renderResult() {
     note = t("overview.youllHaveEnoughOnceYour");
   } else if (o.spare > 0) {
     title = t("overview.moreThanNeeds", { amount: money(o.spare), month: nextName });
-    note = t("overview.youCanMoveThisTo");
-    action = { kind: "save", amount: o.spare, label: t("overview.moveToSavings"), cls: "ghost-btn" };
+    if (o.movable === o.spare) note = t("overview.youCanMoveThisTo"); // else part of it is cash
+    if (o.movable > 0) action = { kind: "save", amount: o.movable, label: t("overview.moveToSavings"), cls: "ghost-btn" };
   } else {
     title = t("overview.exactlyEnoughFor", { month: nextName });
   }
@@ -324,12 +325,17 @@ function matchesFilter(t) {
   return t.splits.some((s) => splitKey(s) === filter.key);
 }
 
+const usesCash = (t) => t.account === "cash" || t.kind === "cash" || t.kind === "deposit";
+const TRANSFER_TITLES = {
+  save: T("overview.transferToSavings"), withdraw: T("overview.transferFromSavings"),
+  cash: T("overview.cashTakenOut"), deposit: T("overview.cashDeposited"),
+};
 function matchesSearch(t) {
   const { query, type } = state.search;
   if (type !== "all" && (isTransfer(t) ? "transfer" : t.kind === "advance" ? "expense" : t.kind) !== type) return false;
   // Every word must match: text in the payee, note or budget names, or an amount.
   const text = [t.payee, t.description, ...t.splits.flatMap((s) => [s.category, s.item]),
-    isTransfer(t) ? T("overview.savings") : "", uncategorized(t) > 0 && t.kind === "expense" ? T("common.noBudget") : "",
+    isTransfer(t) && !usesCash(t) ? T("overview.savings") : "", usesCash(t) ? T("common.cash") : "", uncategorized(t) > 0 && t.kind === "expense" ? T("common.noBudget") : "",
     t.kind === "advance" ? T("common.advance") : "", ...(t.repays || []).flatMap((r) => [T("overview.repays"), r.payee])]
     .filter(Boolean).join(" ").toLowerCase();
   return query.toLowerCase().split(/\s+/).filter(Boolean).every((word) => {
@@ -360,15 +366,15 @@ function transactionRow(t) {
   if (isTransfer(t)) {
     return html`<li class="expense transfer ${selected}" data-id="${t.id}" tabindex="0">${check}
       <div class="what">
-        <span class="title">${t.kind === "save" ? T("overview.transferToSavings") : T("overview.transferFromSavings")}</span>
+        <span class="title">${TRANSFER_TITLES[t.kind]}</span>
         ${t.description ? html`<span class="details muted">${t.description}</span>` : ""}
       </div>
-      <span class="amount">${t.kind === "save" ? "→" : "←"} ${money(t.amount)}</span>
+      <span class="amount">${t.kind === "save" || t.kind === "cash" ? "→" : "←"} ${money(t.amount)}</span>
     </li>`;
   }
   if (t.kind === "advance") {
     const status = t.open <= 0 ? T("overview.advanceRepaid") : t.open < t.amount ? T("overview.advancePartlyOpen", { amount: money(t.open) }) : T("overview.advanceOpen");
-    const details = [t.description, T("common.advance"), status, t.paid_date ? T("overview.paid", { date: shortDate(t.paid_date) }) : ""].filter(Boolean);
+    const details = [t.description, T("common.advance"), status, t.account === "cash" ? T("common.cash") : "", t.paid_date ? T("overview.paid", { date: shortDate(t.paid_date) }) : ""].filter(Boolean);
     return html`<li class="expense advance ${selected}" data-id="${t.id}" tabindex="0">${check}
       <div class="what">
         <span class="title">${t.payee}</span>
@@ -386,7 +392,7 @@ function transactionRow(t) {
   if (income && parts.length) parts[0] = TH("overview.addedTo", { budget: parts[0] });
   for (const r of t.repays) parts.push(html`${T("overview.repaysAdvance", { payee: r.payee })}${pieces > 1 || rest ? ` ${money(r.amount)}` : ""}`);
   if (rest > 0) parts.push(html`<span class="uncat">${income ? T("common.income") : T("common.noBudget")}${pieces ? ` ${money(rest)}` : ""}</span>`);
-  const details = [t.payee && t.description ? t.description : "", parts.length ? join(parts, " + ") : "",
+  const details = [t.payee && t.description ? t.description : "", parts.length ? join(parts, " + ") : "", t.account === "cash" ? T("common.cash") : "",
     t.paid_date ? T("overview.paid", { date: shortDate(t.paid_date) }) : ""].filter(Boolean);
   return html`<li class="expense ${income ? "income" : ""} ${selected}" data-id="${t.id}" tabindex="0">${check}
     <div class="what">
