@@ -14,7 +14,8 @@ expected this month and the advances still to be paid back, minus its planned co
 pay (assuming the rest of this month's budget is spent). Each coming month adds expected income (plans) and
 subtracts its budgets and planned expenses. Expected savings = the savings once the month is
 settled: what's left in the bank after next month's budget is set aside goes to savings (or a
-shortfall comes from it). Free to spend = what's above the buffer in that month and every later
+shortfall comes from it). A month's change is how much that adds to the expected savings of the
+month before, or takes from it: money already set aside for the month isn't a cost again. Free to spend = what's above the buffer in that month and every later
 one; needed later = what's above the buffer now but needed for a dip in a later month. The buffer is a number of months of budget, or a fixed amount.
 """
 from datetime import date, timedelta
@@ -34,10 +35,16 @@ def prepaid(data):
                if t["kind"] == "expense" and t["paid_date"] and t["paid_date"] < first)
 
 
+def set_aside(data):
+    """What a month's budgets take in all, with the leftover carried into it: the money set
+    aside for it before it begins."""
+    return sum((l["budget"] or 0) + l["carried_in"] for g in data["groups"] for l in g["lines"])
+
+
 def next_month_needs(conn, month):
     """What the month after `month` needs in the bank on its 1st."""
     data = month_data(conn, next_month(month))
-    budget = sum((l["budget"] or 0) + l["carried_in"] for g in data["groups"] for l in g["lines"])
+    budget = set_aside(data)
     paid = prepaid(data)
     return {"budget": budget, "prepaid": paid, "needed": budget - paid}
 
@@ -242,20 +249,22 @@ def projection(conn):
     for k, month in enumerate(months[:HORIZON + 1]):
         row = {"month": month, "now": k == 0}
         if k == 0:
-            # What this month costs if the rest of its budgets is spent; "planned" is what
-            # was spent outside them, or the planned costs if more.
+            # "planned" is what was spent outside the budgets, or the planned costs if more.
+            # The change starts from the money set aside for this month; its income then pays
+            # what's spent (the rest of the budgets too) and what's set aside for next month.
             totals = current["totals"]
-            left = sum(max(0, l["available"] - l["spent"]) for g in current["groups"] for l in g["lines"] if l["budget"] is not None)
             row.update(income=totals["income"] + to_come, budget=totals["budget"], planned=totals["outside"] + costs,
-                       result=totals["income"] + to_come - totals["spent"] - costs - left)
+                       change=set_aside(current) + totals["income"] + to_come - totals["spent"] - costs
+                       - current["leftover"]["rest"] - needs["budget"])
         else:
             row.update(income=planned_in(all_plans, "income", month),
                        budget=needs["budget"] if month == following else budget_of[month],
                        planned=planned_in(all_plans, "expense", month))
-            row["result"] = row["income"] - still_to_pay(month) - row["planned"]
-            total += row["result"]
+            total += row["income"] - still_to_pay(month) - row["planned"]
         after = next_month(month)
         row["savings"] = total - still_to_pay(after)
+        if k:
+            row["change"] = row["savings"] - rows[-1]["savings"]
         row["buffer"] = buffer_for(after)
         row["above"] = row["savings"] - row["buffer"]  # savings above the buffer this month
         rows.append(row)

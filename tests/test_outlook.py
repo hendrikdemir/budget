@@ -71,7 +71,7 @@ class Projection(AppTest):
 
     def setUp(self):
         super().setUp()
-        self.category("Living", 100000)
+        self.living = self.category("Living", 100000)
         self.start_balance("bank", 100000, "2026-11-01")
         self.start_balance("savings", 500000, "2026-11-01")
         self.plan("income", 150000, "2026-11")
@@ -96,11 +96,33 @@ class Projection(AppTest):
         api.save_plan(self.conn, None, {"kind": "expense", "name": "Tuition", "amount": 53880,
                                         "start_month": "2026-11", "end_month": "2027-05", "every_months": 2}, None)
         rows = outlook.projection(self.conn)["rows"]
-        self.assertEqual((rows[0]["planned"], rows[0]["result"], rows[0]["savings"]),
-                         (53880, before["result"] - 53880, before["savings"] - 53880))
+        self.assertEqual((rows[0]["planned"], rows[0]["change"], rows[0]["savings"]),
+                         (53880, before["change"] - 53880, before["savings"] - 53880))
         self.add(53880, "2026-11-10", payee="University")  # paid: counted once, not twice
         paid = outlook.projection(self.conn)["rows"]
         self.assertEqual([(r["planned"], r["savings"]) for r in paid], [(r["planned"], r["savings"]) for r in rows])
+
+    def test_each_months_change_is_the_step_in_expected_savings(self):
+        self.on("2026-10-20")  # what October expected, to compare November's change with
+        self.start_balance("bank", 100000, "2026-10-01")
+        self.start_balance("savings", 500000, "2026-10-01")
+        repairs = self.item(self.category("Home"), "Repairs", 10000, "2026-10", carry=True)
+        self.add(100000, "2026-10-10", f"c{self.living}")
+        self.add(100000, "2026-10-20", kind="income", payee="Employer")
+        october = outlook.projection(self.conn)["rows"][0]
+        self.on("2026-11-15")
+        # The leftover carried into November was set aside in October: not a cost again.
+        rows = outlook.projection(self.conn)["rows"]
+        self.assertEqual(self.line("2026-11", repairs)["carried_in"], 10000)
+        steps = [october, *rows]
+        for before, row in zip(steps, steps[1:], strict=False):
+            self.assertEqual(row["change"], row["savings"] - before["savings"], row["month"])
+
+    def test_moving_money_to_savings_doesnt_alter_the_change(self):
+        before = outlook.projection(self.conn)["rows"][0]
+        self.add(20000, "2026-11-10", kind="save")
+        after = outlook.projection(self.conn)["rows"][0]
+        self.assertEqual((after["change"], after["savings"]), (before["change"], before["savings"]))
 
     def test_hidden_without_starting_balances(self):
         self.conn.execute("DELETE FROM settings WHERE key LIKE 'savings_%'")

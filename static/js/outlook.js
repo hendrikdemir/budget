@@ -56,13 +56,13 @@ export async function renderOutlook() {
   const cell = (v, cls = "") => html`<td class="${cls}">${v === undefined ? "—" : money(v)}</td>`;
   const tips = COLUMN_TIPS();
   const columns = [[t("common.month")], [t("common.income"), tips.Income], [t("common.budget"), tips.Budget], [t("outlook.planned"), tips.Planned],
-    [t("common.result"), tips.Result], [t("outlook.expectedSavings"), tips["Expected savings"]], [t("outlook.freeToSpend"), tips["Free to spend"]]];
+    [t("outlook.change"), tips.Change], [t("outlook.expectedSavings"), tips["Expected savings"]], [t("outlook.freeToSpend"), tips["Free to spend"]]];
   setHtml($("#outlook-table"), html`
     <thead><tr>${columns.map(([label, tip]) => tipHead(label, tip))}</tr></thead>
     <tbody>${rows.map((r) => html`<tr class="${r.now ? "now" : ""} ${r.month === projection.low_month ? "low" : ""}">
       <td>${cap(monthName(r.month, "short"))}${r.now ? html` <span class="muted">${t("outlook.now")}</span>` : ""}</td>
       ${cell(r.income)}${cell(r.budget)}${r.planned ? cell(r.planned) : html`<td></td>`}
-      ${cell(r.result, r.result < 0 ? "neg" : "")}${cell(r.savings, r.above < 0 ? "neg" : "")}${cell(r.free, r.free === 0 ? "muted" : "")}
+      ${cell(r.change, r.change < 0 ? "neg" : "")}${cell(r.savings, r.above < 0 ? "neg" : "")}${cell(r.free, r.free === 0 ? "muted" : "")}
     </tr>`)}</tbody>`);
 
   // The chart shows where "free to spend" comes from: the gap between the line and the buffer
@@ -78,9 +78,9 @@ export async function renderOutlook() {
     includeZero: true,
     marker: { i: low, from: savings[low], to: buffers[low], cls: below ? "bad" : "",
       label: below ? t("outlook.markerBelowBuffer", { amount: money(-projection.low_above) }) : t("outlook.markerFreeToSpend", { amount: money(rows[0].free) }) },
-    bars: { values: rows.map((r) => r.result), label: t("common.month") },
+    bars: { values: rows.map((r) => r.change), label: t("common.month") },
     tooltip: (i) => html`<b>${cap(monthName(months[i]))}</b>
-      <span>${i === 0 ? t("outlook.thisMonthIfTheRest", { amount: signed(rows[i].result) }) : t("common.thisMonth", { amount: signed(rows[i].result) })}</span>
+      <span>${i === 0 ? t("outlook.thisMonthIfTheRest", { amount: signed(rows[i].change) }) : t("common.thisMonth", { amount: signed(rows[i].change) })}</span>
       <span>${t("outlook.tipExpectedSavings", { amount: money(savings[i]) })}</span>
       ${rows[i].above < 0 ? html`<span class="tip-bad">${t("outlook.belowYourSafetyBufferOf", { amount: money(-rows[i].above), buffer: money(buffers[i]) })}</span>`
         : html`<span class="tip-layer">${t("outlook.freeToSpend")} <b>${money(rows[i].free)}</b></span>
@@ -96,7 +96,7 @@ const COLUMN_TIPS = () => ({
   Income: t("outlook.expectedIncomeFromYourPlans"),
   Budget: t("outlook.theMonthsBudgetNextMonths"),
   Planned: t("outlook.plannedCostsOutsideYourBudgets"),
-  Result: t("outlook.incomeMinusBudgetAndPlanned"),
+  Change: t("outlook.whatTheMonthChanges"),
   "Expected savings": t("outlook.yourSavingsOnceEachMonths"),
   "Free to spend": t("outlook.whatYouCanTakeOut"),
 });
