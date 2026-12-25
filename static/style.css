@@ -145,7 +145,6 @@ a.link-btn { text-decoration: none; }
 .every-input { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .every-input input { width: 64px; text-align: center; }
 .plan-when { margin: 0; font-size: 13px; }
-.segmented.grid { display: grid; grid-template-columns: 1fr 1fr; border-radius: 20px; }
 .segmented.small button { padding: 4px 10px; font-size: 13px; }
 
 /* ---- Top bar and tabs ---- */
@@ -409,6 +408,29 @@ dialog h2 { margin: 0; font-size: 20px; font-weight: 400; }
 .money-input input { padding-left: 30px; font-variant-numeric: tabular-nums; }
 
 /* Adding a transaction */
+/* A transfer: from one account to the other, with what each has afterwards. */
+.flow {
+  position: relative; display: grid; grid-template-columns: 1fr 1fr; margin-top: 10px; overflow: hidden;
+  border: 1px solid var(--border); border-radius: 18px; background: linear-gradient(90deg, var(--input) 35%, var(--accent-soft)), var(--input);
+}
+.flow-side { display: grid; gap: 2px; padding: 14px 26px 14px 16px; min-width: 0; }
+.flow-side.to { padding: 14px 16px 14px 34px; border-left: 1px solid var(--border); }
+.flow-label { font-size: 12px; color: var(--muted); }
+.flow-name { font-size: 15px; font-weight: 500; }
+.flow-balance { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; min-height: 1.5em; }
+.flow-balance.after { color: var(--accent); font-weight: 500; }
+.flow-balance.after.negative { color: var(--danger); }
+.flow + .leftover-hint, .flow ~ #cash-hint { margin-top: 10px; }
+@media (max-width: 640px) { .flow-side.to { padding-right: 8px; } .flow-balance { font-size: 12px; } }
+.flow-swap {
+  position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px; padding: 0; display: grid; place-items: center;
+  border: 1px solid var(--border); border-radius: 50%; background: var(--raised); color: var(--accent); cursor: pointer;
+  box-shadow: 0 2px 8px rgba(54, 73, 88, 0.14); transition: background 0.15s, color 0.15s;
+}
+.flow-swap:hover { background: var(--accent); color: var(--on-accent); }
+.flow-swap svg { transition: transform 0.25s ease; }
+.flow-swap.turned svg { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .flow-swap, .flow-swap svg { transition: none; } }
 .kind-switch { margin-bottom: 16px; }
 .advance-toggle { display: flex; align-items: center; gap: 8px; }
 .advance-toggle[hidden] { display: none; }

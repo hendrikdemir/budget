@@ -610,7 +610,6 @@
     "deletedExpense": "Uitgave verwijderd",
     "deletedIncome": "Inkomen verwijderd",
     "deletedTransfer": "Overboeking verwijderd",
-    "direction": "Richting",
     "divideOverBudgets": "+ Verdelen over budgetten",
     "eGEmployer": "bijv. Werkgever",
     "eGSupermarket": "bijv. Supermarkt",
@@ -674,7 +673,12 @@
     "takingOutExplained": "Het gaat van je betaalrekening naar je contant geld en is geen uitgave. Voeg wat je ermee betaalt toe als uitgave, met ‘Contant betaald’ aangevinkt.",
     "depositExplained": "Het gaat van je contant geld naar je betaalrekening en is geen inkomen.",
     "tookOutCash": "{{amount}} contant opgenomen",
-    "depositedCash": "{{amount}} contant gestort"
+    "depositedCash": "{{amount}} contant gestort",
+    "betweenBankAnd": "Tussen je betaalrekening en",
+    "from": "Van",
+    "to": "Naar",
+    "swapDirection": "Richting omdraaien",
+    "becomes": "wordt {{amount}}"
   },
   "updates": {
     "andEarlierVersions_one": "En {{count}} eerdere versie, zie GitHub.",

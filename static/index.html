@@ -353,12 +353,23 @@
           </div>
         </div>
         <div class="field wide" id="transfer-field" hidden>
-          <span class="label" data-i18n="transaction.direction"></span>
-          <div class="segmented grid" id="direction-options">
-            <button type="button" data-direction="save" data-i18n="common.toSavings"></button>
-            <button type="button" data-direction="withdraw" data-i18n="common.fromSavings"></button>
-            <button type="button" data-direction="cash" data-i18n="common.takeOutCash"></button>
-            <button type="button" data-direction="deposit" data-i18n="common.depositCash"></button>
+          <span class="label" data-i18n="transaction.betweenBankAnd"></span>
+          <div class="segmented" id="transfer-account">
+            <button type="button" data-account="savings" data-i18n="common.savings"></button>
+            <button type="button" data-account="cash" data-i18n="common.cash"></button>
+          </div>
+          <div class="flow">
+            <div class="flow-side" id="flow-from">
+              <span class="flow-label" data-i18n="transaction.from"></span>
+              <b class="flow-name"></b>
+              <span class="flow-balance"></span>
+            </div>
+            <button type="button" class="flow-swap" id="flow-swap" data-i18n-aria-label="transaction.swapDirection" data-i18n-title="transaction.swapDirection"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5.5h10M10 2.5l3 3-3 3M13 10.5H3M6 7.5l-3 3 3 3"/></svg></button>
+            <div class="flow-side to" id="flow-to">
+              <span class="flow-label" data-i18n="transaction.to"></span>
+              <b class="flow-name"></b>
+              <span class="flow-balance"></span>
+            </div>
           </div>
           <div id="leftover-hint" class="leftover-hint"></div>
           <p id="cash-hint" class="advance-hint muted" hidden></p>

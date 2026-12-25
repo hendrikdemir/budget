@@ -610,7 +610,6 @@
     "deletedExpense": "Deleted expense",
     "deletedIncome": "Deleted income",
     "deletedTransfer": "Deleted transfer",
-    "direction": "Direction",
     "divideOverBudgets": "+ Divide over budgets",
     "eGEmployer": "e.g. Employer",
     "eGSupermarket": "e.g. Supermarket",
@@ -674,7 +673,12 @@
     "takingOutExplained": "It moves from your bank account to your cash, and isn't spending. Add what you pay with it as an expense paid in cash.",
     "depositExplained": "It moves from your cash to your bank account, and isn't income.",
     "tookOutCash": "Took out {{amount}} in cash",
-    "depositedCash": "Deposited {{amount}} in cash"
+    "depositedCash": "Deposited {{amount}} in cash",
+    "betweenBankAnd": "Between your bank account and",
+    "from": "From",
+    "to": "To",
+    "swapDirection": "Swap direction",
+    "becomes": "becomes {{amount}}"
   },
   "updates": {
     "andEarlierVersions_one": "And {{count}} earlier version, see GitHub.",

@@ -7,8 +7,8 @@ import { t } from "./i18n.js";
 import { isSimple } from "./state.js";
 import { $, api, fieldError, once, toast } from "./ui.js";
 
-const ACCOUNTS = { bank: t("common.bankAccount"), savings: t("common.savings"), cash: t("common.cash") };
-const balances = {}; // per account: { start, start_date, expected, checks: [{ id, date, actual, expected, difference }] }
+export const ACCOUNTS = { bank: t("common.bankAccount"), savings: t("common.savings"), cash: t("common.cash") };
+export const balances = {}; // per account: { start, start_date, expected, checks: [{ id, date, actual, expected, difference }] }
 let account = "bank"; // the account open in the dialog
 // Cash is counted, not looked up at a bank: these texts differ.
 const text = (a, bank, cash) => (a === "cash" ? cash : bank);

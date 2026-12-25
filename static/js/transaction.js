@@ -2,6 +2,7 @@
 // paid for someone else that you get back). Expenses and income
 // can be split over several budgets; the dialog previews each budget's effect. Income can pay
 // advances back: that part of it isn't income.
+import { ACCOUNTS, balances } from "./accounts.js";
 import { combobox, datePicker } from "./controls.js";
 import {
   currencySymbol, currentMonth, example, inputAmount, isoDate, money, monthName, monthOnly, parseAmount, shortDate,
@@ -18,6 +19,9 @@ let kind = "expense"; // "expense", "income", "advance", or a transfer: "save" (
 let splitMode = false;
 let dialogData = null; // month data for the month of the transaction's date
 
+// Each transfer: from which account to which. The bank account is always one of them.
+const FLOWS = { save: ["bank", "savings"], withdraw: ["savings", "bank"], cash: ["bank", "cash"], deposit: ["cash", "bank"] };
+const SWAPPED = { save: "withdraw", withdraw: "save", cash: "deposit", deposit: "cash" };
 const isTransferKind = () => isTransfer({ kind });
 
 // ---- Paying advances back (income) ----
@@ -194,6 +198,7 @@ function updateSplits() {
   splitRows().forEach((r) => (r.querySelector(".split-amount").placeholder = rest > 0 ? t("transaction.rest", { amount: inputAmount(rest) }) : t("common.amount")));
   renderRepays();
   renderImpact();
+  renderFlow();
 }
 
 function renderImpact() {
@@ -268,6 +273,7 @@ $("#leftover-hint").onclick = (e) => {
   if (!btn) return;
   form.amount.value = inputAmount(Number(btn.dataset.amount));
   clearError("amount");
+  renderFlow();
 };
 
 $("#add-split").onclick = () => {
@@ -312,6 +318,27 @@ function clearError(name) {
   el.closest(".field").classList.remove("invalid");
 }
 
+// A transfer's two accounts, with their balance now or, for a new one, what it becomes.
+function renderFlow() {
+  if (!isTransferKind()) return;
+  document.querySelectorAll("#transfer-account button").forEach((b) => b.classList.toggle("active", FLOWS[kind].includes(b.dataset.account)));
+  $("#flow-swap").classList.toggle("turned", FLOWS[kind][1] === "bank");
+  const amount = parseAmount(form.amount.value);
+  FLOWS[kind].forEach((account, i) => {
+    const side = $(i ? "#flow-to" : "#flow-from"), out = side.querySelector(".flow-balance");
+    side.querySelector(".flow-name").textContent = ACCOUNTS[account];
+    const { start_date: since, expected } = balances[account] || {};
+    // Cash starts by itself with the first withdrawal, from nothing.
+    const now = expected ?? (account === "cash" && !since ? 0 : null);
+    // The balance is today's: a transfer already in it, before it began or still to come doesn't change it.
+    const counts = !editing && amount > 0 && form.date.value <= isoDate(new Date()) && (!since || form.date.value >= since);
+    const after = now === null ? 0 : now + (i ? amount : -amount);
+    out.classList.toggle("after", now !== null && counts);
+    out.classList.toggle("negative", now !== null && counts && after < 0);
+    out.textContent = now === null ? "" : counts ? t("transaction.becomes", { amount: money(after) }) : money(now);
+  });
+}
+
 // Labels and fields that differ between expenses, income and transfers.
 function applyKind() {
   const income = kind === "income", transfer = isTransferKind(), advance = kind === "advance";
@@ -329,7 +356,6 @@ function applyKind() {
   $("#cash-hint").hidden = kind !== "cash" && kind !== "deposit";
   $("#cash-hint").textContent = kind === "cash" ? t("transaction.takingOutExplained") : t("transaction.depositExplained");
   showCash();
-  document.querySelectorAll("#direction-options button").forEach((b) => b.classList.toggle("active", b.dataset.direction === kind));
   $("#transfer-field").hidden = !transfer;
   $("#payee-field").hidden = transfer;
   $("#budget-field").hidden = transfer || advance;
@@ -360,9 +386,14 @@ $("#kind-options").onclick = (e) => {
   kind = e.target.dataset.kind === "transfer" ? "save" : e.target.dataset.kind;
   applyKind();
 };
-$("#direction-options").onclick = (e) => {
-  if (!e.target.dataset.direction) return;
-  kind = e.target.dataset.direction;
+$("#transfer-account").onclick = (e) => {
+  const account = e.target.dataset.account;
+  if (!account) return;
+  kind = Object.keys(FLOWS).find((k) => FLOWS[k].includes(account) && (FLOWS[k][0] === "bank") === (FLOWS[kind][0] === "bank"));
+  applyKind();
+};
+$("#flow-swap").onclick = () => {
+  kind = SWAPPED[kind];
   applyKind();
 };
 
