@@ -266,7 +266,7 @@
     "free": "What you can spend from your savings without dropping below your safety buffer, now or in any month ahead.",
     "noBudget": "Spending you didn't put on a budget. It still counts: it comes on top of your budgets.",
     "outlook": "The Outlook looks a year ahead: your expected income, your budgets and planned costs like a holiday, and what that means for your savings each month.",
-    "ready": "In the last week of the month, Budget checks whether your bank account will hold next month's budgets, counting the income you still expect this month and the planned costs you still have to pay.",
+    "ready": "In the last week of the month, Budget checks whether you'll have enough for next month's budgets in your bank account and cash, counting the income you still expect this month and the planned costs you still have to pay.",
     "startingPoint": "The balance you start from. You don't need to enter older transactions: everything you add from that day on is counted on top of it.",
     "whatDoesThisMean": "What does this mean?",
     "advances": "Reimbursable: an expense for someone else that you get back. It comes off your balance, but doesn't count in your spending or budgets. When the money comes back, tick it with that income: that part doesn't count as income.",
@@ -442,8 +442,8 @@
     "allTransactions": "All transactions",
     "anItemIsOverBudget": "An item is over budget",
     "anyMonth": "any month",
-    "bankBalanceOn": "Bank balance on {{date}}",
-    "bankBalanceToday": "Bank balance today",
+    "bankBalanceOn": "Balance on {{date}}",
+    "bankBalanceToday": "Balance today",
     "budget": "{{month}} budget",
     "budgetAlreadyPaid": "{{budget}} budget − {{paid}} already paid",
     "budgetsOf": "Budgets: {{spent}} of {{budget}} · {{left}}",
@@ -550,7 +550,8 @@
     "advanceOpen": "to get back",
     "transfers": "Transfers",
     "cashTakenOut": "Cash taken out",
-    "cashDeposited": "Cash deposited"
+    "cashDeposited": "Cash deposited",
+    "bankAndCash": "bank account and cash"
   },
   "settings": {
     "allYourDataInOne": "All your data in one file, to keep safe or to move to another computer.",

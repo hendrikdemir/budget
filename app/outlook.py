@@ -1,7 +1,7 @@
 """Looking ahead: is there enough for next month, and how will savings develop?
 
-Next month's budget (minus what's already paid in advance) should be in the bank on the
-1st. Unspent budget that isn't carried over covers next month first; only what next
+Next month's budget (minus what's already paid in advance) should be there on the 1st, in the
+bank or in cash: taking out cash changes nothing here, as you still have it. Unspent budget that isn't carried over covers next month first; only what next
 month doesn't need is savings. A shortfall beyond that has to come from savings. During
 a month, the income its plans still expect counts too: it isn't in the bank yet, so a
 shortfall is only a forecast until the income is in. Each income plan counts until money came in
@@ -9,7 +9,7 @@ for it (chosen in the transaction, or recognized by name; see received_by_plan()
 month's last week; before that it's too early to say. Likewise, the month's planned costs
 that haven't been paid yet (beyond what was spent outside the budgets) still leave the bank.
 
-The projection starts from all money in the bank and savings today plus the income still
+The projection starts from all money in the bank, cash and savings today plus the income still
 expected this month and the advances still to be paid back, minus its planned costs still to
 pay (assuming the rest of this month's budget is spent). Each coming month adds expected income (plans) and
 subtracts its budgets and planned expenses. Expected savings = the savings once the month is
@@ -108,8 +108,13 @@ def costs_to_come(conn, month, data):
     return max(0, planned_in(plans(conn), "expense", month) - data["totals"]["outside"])
 
 
+def cash_on(conn, day):
+    """The cash you have at the end of `day`; 0 when there's none to keep track of."""
+    return expected_balance(conn, "cash", day) or 0
+
+
 def month_outlook(conn, month, data):
-    """Whether the bank will hold next month's budget on the 1st, for `month` with its
+    """Whether the bank and cash will hold next month's budget on the 1st, for `month` with its
     `data` (from month_data)."""
     now = current_month()
     when = "past" if month < now else "current" if month == now else "future"
@@ -120,23 +125,28 @@ def month_outlook(conn, month, data):
               **data["leftover"], **next_month_needs(conn, month), "balance": None}
     if when == "future":
         return result
-    balance = expected_balance(conn, "bank", month_end(month) if when == "past" else today())
-    if balance is None:
+    day = month_end(month) if when == "past" else today()
+    bank = expected_balance(conn, "bank", day)
+    if bank is None:
         return result
+    cash = cash_on(conn, day)
+    balance = bank + cash
     expected = income_to_come(conn, month, data) if when == "current" else 0
     costs = costs_to_come(conn, month, data) if when == "current" else 0
     available = balance + expected - costs
     needed, without_rest = result["needed"], available - rest  # the balance includes the unspent budget
     result.update(
         balance=balance,
+        cash=cash,                                              # the part of the balance that's cash
         expected_income=expected,
         expected_costs=costs,
         no_income_yet=when == "current" and not expected and not data["totals"]["income"],
         keep_for_next=min(rest, max(0, needed - without_rest)),  # part of the leftover next month needs
-        saveable=max(0, min(rest, available - needed)),         # part of the leftover that can be saved
+        saveable=max(0, min(rest, available - needed, bank)),   # part of the leftover that can be saved (from the bank)
         short=max(0, needed - available),                       # still missing with the leftover kept
         short_if_spent=max(0, needed - without_rest),           # missing if the rest of the budget is spent
         spare=max(0, available - needed),                       # everything beyond what next month needs
+        movable=max(0, min(available - needed, bank)),          # as far as it's in the bank, to move to savings
     )
     return result
 
@@ -227,7 +237,7 @@ def projection(conn):
     to_come = income_to_come(conn, now, current)
     costs = costs_to_come(conn, now, current)
     owed = open_advances(conn)["total"]  # yours, only not back in the bank yet
-    total = bank + savings - current["leftover"]["rest"] + to_come + owed - costs
+    total = bank + cash_on(conn, today()) + savings - current["leftover"]["rest"] + to_come + owed - costs
     rows = []
     for k, month in enumerate(months[:HORIZON + 1]):
         row = {"month": month, "now": k == 0}

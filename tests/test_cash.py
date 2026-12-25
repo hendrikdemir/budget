@@ -70,11 +70,25 @@ class Balances(CashTest):
         months = accounts.year_history(self.conn, 2026)["months"]
         self.assertEqual([(m["month"], m["cash"]) for m in months], [("2026-08", None), ("2026-09", None), ("2026-10", 7000)])
 
-    def test_next_month_counts_on_the_bank_only(self):
+    def outlook(self):
+        return outlook.month_outlook(self.conn, "2026-11", self.month("2026-11"))
+
+    def test_taking_out_cash_changes_nothing_ahead(self):
+        self.start_balance("savings", 50000, "2026-11-01")
         self.category("Groceries", 30000)
-        before = outlook.month_outlook(self.conn, "2026-11", self.month("2026-11"))["balance"]
+        before, rows = self.outlook(), outlook.projection(self.conn)["rows"]
         self.add(7000, "2026-11-05", kind="cash", payee="")
-        self.assertEqual(outlook.month_outlook(self.conn, "2026-11", self.month("2026-11"))["balance"], before - 7000)
+        after = self.outlook()
+        self.assertEqual((before.pop("cash"), after.pop("cash")), (0, 7000))
+        self.assertEqual(after, before)
+        self.assertEqual(outlook.projection(self.conn)["rows"], rows)
+        self.pay(2000, "2026-11-06")  # spent outside the budgets: that does
+        self.assertEqual(self.outlook()["balance"], before["balance"] - 2000)
+
+    def test_only_what_is_in_the_bank_can_go_to_savings(self):
+        self.add(95000, "2026-11-05", kind="cash", payee="")
+        o = self.outlook()
+        self.assertEqual((o["spare"], o["movable"]), (100000, 5000))
 
 
 class FromABankFile(CashTest):

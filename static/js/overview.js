@@ -156,7 +156,8 @@ function renderResult() {
     return;
   }
   const awaiting = o.expected_income > 0 || o.no_income_yet;
-  const rows = [row(o.when === "past" ? t("overview.bankBalanceOn", { date: shortDate(o.end) }) : t("overview.bankBalanceToday"), money(o.balance))];
+  const rows = [row(o.when === "past" ? t("overview.bankBalanceOn", { date: shortDate(o.end) }) : t("overview.bankBalanceToday"), money(o.balance), "",
+    o.cash ? t("overview.bankAndCash") : "")];
   if (o.expected_income) rows.push(row(t("overview.incomeStillExpected"), money(o.expected_income), "", t("overview.fromYourOutlookPlans", { month: thisName })));
   if (o.expected_costs) rows.push(row(t("overview.plannedCostsStillToPay"), `− ${money(o.expected_costs)}`, "", t("overview.fromYourOutlookPlans", { month: thisName })));
   if (o.rest > 0) {
@@ -193,8 +194,8 @@ function renderResult() {
     note = t("overview.youllHaveEnoughOnceYour");
   } else if (o.spare > 0) {
     title = t("overview.moreThanNeeds", { amount: money(o.spare), month: nextName });
-    note = t("overview.youCanMoveThisTo");
-    action = { kind: "save", amount: o.spare, label: t("overview.moveToSavings"), cls: "ghost-btn" };
+    if (o.movable === o.spare) note = t("overview.youCanMoveThisTo"); // else part of it is cash
+    if (o.movable > 0) action = { kind: "save", amount: o.movable, label: t("overview.moveToSavings"), cls: "ghost-btn" };
   } else {
     title = t("overview.exactlyEnoughFor", { month: nextName });
   }
