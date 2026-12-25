@@ -10,7 +10,8 @@
 - Each budget version says whether leftovers carry over to the next month by default;
   `rollover_choices` overrides that for a single month.
 - A transaction (table `expenses`) is an expense, income, or a savings transfer ('save'
-  bank -> savings, 'withdraw' savings -> bank). Expenses are split over zero or more
+  bank -> savings, 'withdraw' savings -> bank) or cash ('cash' out of the bank,
+  'deposit' into it). `account` 'cash' means it was paid, or received, in cash. Expenses are split over zero or more
   budget lines (`splits`); what the splits don't cover is uncategorized. Income splits
   add extra budget to a line for that month. Transfers don't touch budgets.
 - An advance ('advance') is money paid for someone else that you get back: it leaves the bank
@@ -214,7 +215,7 @@ def transactions(conn, month=""):
     for (None: none, "auto": recognized by name); an advance has `repaid_by` and what's still `open`."""
     found = {
         r["id"]: {"id": r["id"], "date": r["date"], "amount": r["amount_cents"], "payee": r["payee"],
-                  "description": r["description"], "kind": r["kind"], "paid_date": r["paid_date"], "splits": [],
+                  "description": r["description"], "kind": r["kind"], "account": r["account"], "paid_date": r["paid_date"], "splits": [],
                   "repays": []}
         for r in conn.execute("SELECT * FROM expenses WHERE date LIKE ? ORDER BY date DESC, id DESC", (f"{month}%",))
     }

@@ -4,10 +4,12 @@ import io
 
 from . import budgets
 
-KINDS = {"expense": "Expense", "income": "Income", "save": "To savings", "withdraw": "From savings", "advance": "Advance"}
+KINDS = {"expense": "Expense", "income": "Income", "save": "To savings", "withdraw": "From savings", "advance": "Advance",
+         "cash": "Cash withdrawal", "deposit": "Cash deposit"}
+ACCOUNTS = {"bank": "Bank", "cash": "Cash"}  # what it was paid from or into
 REIMBURSEMENT = "Reimbursement"  # the Type of the part of money coming in that pays an advance back
-# Seen from the bank account: what comes in is positive, what goes out negative.
-SIGN = {"expense": -1, "income": 1, "save": -1, "withdraw": 1, "advance": -1}
+# Seen from the bank account (or cash, for what was paid in cash): what comes in is positive, what goes out negative.
+SIGN = {"expense": -1, "income": 1, "save": -1, "withdraw": 1, "advance": -1, "cash": -1, "deposit": 1}
 
 
 def transactions_csv(conn, month="", decimal=".", ids=None):
@@ -19,7 +21,7 @@ def transactions_csv(conn, month="", decimal=".", ids=None):
     comma = decimal == ","
     out = io.StringIO()
     writer = csv.writer(out, delimiter=";" if comma else ",", lineterminator="\r\n")
-    writer.writerow(["Date", "Left bank", "Type", "Payee", "Note", "Category", "Item", "Amount", "Total"])
+    writer.writerow(["Date", "Left bank", "Type", "Payee", "Note", "Category", "Item", "Amount", "Total", "Account"])
 
     def amount(cents):
         text = f"{'-' if cents < 0 else ''}{abs(cents) // 100}.{abs(cents) % 100:02d}"
@@ -40,6 +42,6 @@ def transactions_csv(conn, month="", decimal=".", ids=None):
             parts.append((KINDS[t["kind"]], "", "", rest))
         for kind, category, item, cents in parts + repaid:
             writer.writerow([t["date"], t["paid_date"] or t["date"], kind, text(t["payee"]), text(t["description"]),
-                             text(category), text(item), amount(sign * cents), amount(sign * t["amount"])])
+                             text(category), text(item), amount(sign * cents), amount(sign * t["amount"]), ACCOUNTS[t["account"]]])
     name = f"Budget transactions {month or 'all'}.csv" if ids is None else f"Budget transactions ({len(chosen)}).csv"
     return name, ("﻿" + out.getvalue()).encode()  # the BOM makes Excel read it as UTF-8

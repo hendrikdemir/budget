@@ -145,6 +145,7 @@ a.link-btn { text-decoration: none; }
 .every-input { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .every-input input { width: 64px; text-align: center; }
 .plan-when { margin: 0; font-size: 13px; }
+.segmented.grid { display: grid; grid-template-columns: 1fr 1fr; border-radius: 20px; }
 .segmented.small button { padding: 4px 10px; font-size: 13px; }
 
 /* ---- Top bar and tabs ---- */
@@ -707,6 +708,7 @@ dialog h2 { margin: 0; font-size: 20px; font-weight: 400; }
   .bl-carry { grid-row: 1; grid-column: 4; }
   .carry-word { display: none; }  /* just ↪ here; its title says what it does */
   .account-row { grid-template-columns: 1fr auto; }
+  .account-row .balance-amount { justify-self: end; }
   .account-row .balance-status { grid-column: 1; grid-row: 2; }
   .account-row .balance-action { grid-column: 2; grid-row: 2; text-align: right; }
   .fields { grid-template-columns: 1fr; }

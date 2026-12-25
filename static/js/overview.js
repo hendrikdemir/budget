@@ -324,12 +324,17 @@ function matchesFilter(t) {
   return t.splits.some((s) => splitKey(s) === filter.key);
 }
 
+const usesCash = (t) => t.account === "cash" || t.kind === "cash" || t.kind === "deposit";
+const TRANSFER_TITLES = {
+  save: T("overview.transferToSavings"), withdraw: T("overview.transferFromSavings"),
+  cash: T("overview.cashTakenOut"), deposit: T("overview.cashDeposited"),
+};
 function matchesSearch(t) {
   const { query, type } = state.search;
   if (type !== "all" && (isTransfer(t) ? "transfer" : t.kind === "advance" ? "expense" : t.kind) !== type) return false;
   // Every word must match: text in the payee, note or budget names, or an amount.
   const text = [t.payee, t.description, ...t.splits.flatMap((s) => [s.category, s.item]),
-    isTransfer(t) ? T("overview.savings") : "", uncategorized(t) > 0 && t.kind === "expense" ? T("common.noBudget") : "",
+    isTransfer(t) && !usesCash(t) ? T("overview.savings") : "", usesCash(t) ? T("common.cash") : "", uncategorized(t) > 0 && t.kind === "expense" ? T("common.noBudget") : "",
     t.kind === "advance" ? T("common.advance") : "", ...(t.repays || []).flatMap((r) => [T("overview.repays"), r.payee])]
     .filter(Boolean).join(" ").toLowerCase();
   return query.toLowerCase().split(/\s+/).filter(Boolean).every((word) => {
@@ -360,15 +365,15 @@ function transactionRow(t) {
   if (isTransfer(t)) {
     return html`<li class="expense transfer ${selected}" data-id="${t.id}" tabindex="0">${check}
       <div class="what">
-        <span class="title">${t.kind === "save" ? T("overview.transferToSavings") : T("overview.transferFromSavings")}</span>
+        <span class="title">${TRANSFER_TITLES[t.kind]}</span>
         ${t.description ? html`<span class="details muted">${t.description}</span>` : ""}
       </div>
-      <span class="amount">${t.kind === "save" ? "→" : "←"} ${money(t.amount)}</span>
+      <span class="amount">${t.kind === "save" || t.kind === "cash" ? "→" : "←"} ${money(t.amount)}</span>
     </li>`;
   }
   if (t.kind === "advance") {
     const status = t.open <= 0 ? T("overview.advanceRepaid") : t.open < t.amount ? T("overview.advancePartlyOpen", { amount: money(t.open) }) : T("overview.advanceOpen");
-    const details = [t.description, T("common.advance"), status, t.paid_date ? T("overview.paid", { date: shortDate(t.paid_date) }) : ""].filter(Boolean);
+    const details = [t.description, T("common.advance"), status, t.account === "cash" ? T("common.cash") : "", t.paid_date ? T("overview.paid", { date: shortDate(t.paid_date) }) : ""].filter(Boolean);
     return html`<li class="expense advance ${selected}" data-id="${t.id}" tabindex="0">${check}
       <div class="what">
         <span class="title">${t.payee}</span>
@@ -386,7 +391,7 @@ function transactionRow(t) {
   if (income && parts.length) parts[0] = TH("overview.addedTo", { budget: parts[0] });
   for (const r of t.repays) parts.push(html`${T("overview.repaysAdvance", { payee: r.payee })}${pieces > 1 || rest ? ` ${money(r.amount)}` : ""}`);
   if (rest > 0) parts.push(html`<span class="uncat">${income ? T("common.income") : T("common.noBudget")}${pieces ? ` ${money(rest)}` : ""}</span>`);
-  const details = [t.payee && t.description ? t.description : "", parts.length ? join(parts, " + ") : "",
+  const details = [t.payee && t.description ? t.description : "", parts.length ? join(parts, " + ") : "", t.account === "cash" ? T("common.cash") : "",
     t.paid_date ? T("overview.paid", { date: shortDate(t.paid_date) }) : ""].filter(Boolean);
   return html`<li class="expense ${income ? "income" : ""} ${selected}" data-id="${t.id}" tabindex="0">${check}
     <div class="what">

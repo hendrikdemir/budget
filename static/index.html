@@ -84,6 +84,12 @@
         <span class="balance-status muted"></span>
         <span class="balance-action" data-i18n="common.check"></span>
       </button>
+      <button class="account-row" data-account="cash">
+        <span class="label" data-i18n="common.cash"></span>
+        <span class="balance-amount"></span>
+        <span class="balance-status muted"></span>
+        <span class="balance-action" data-i18n="common.check"></span>
+      </button>
     </section>
 
     <section class="card advances" id="advances" hidden>
@@ -348,17 +354,24 @@
         </div>
         <div class="field wide" id="transfer-field" hidden>
           <span class="label" data-i18n="transaction.direction"></span>
-          <div class="segmented" id="direction-options">
+          <div class="segmented grid" id="direction-options">
             <button type="button" data-direction="save" data-i18n="common.toSavings"></button>
             <button type="button" data-direction="withdraw" data-i18n="common.fromSavings"></button>
+            <button type="button" data-direction="cash" data-i18n="common.takeOutCash"></button>
+            <button type="button" data-direction="deposit" data-i18n="common.depositCash"></button>
           </div>
           <div id="leftover-hint" class="leftover-hint"></div>
+          <p id="cash-hint" class="advance-hint muted" hidden></p>
         </div>
         <label class="field wide" id="payee-field">
           <span class="label"><span id="payee-label" data-i18n="common.paidTo"></span> <span class="req" data-i18n-aria-label="common.required">*</span></span>
           <input name="payee" data-i18n-placeholder="transaction.eGSupermarket">
           <span class="error" data-error="payee"></span>
         </label>
+        <div class="field wide advance-toggle" id="cash-toggle">
+          <label class="check-label"><input type="checkbox" name="cash"> <span id="cash-label" data-i18n="transaction.paidInCash"></span></label>
+          <button type="button" class="help-tip" data-help="cash">?</button>
+        </div>
         <div class="field wide advance-toggle full-only" id="advance-toggle">
           <label class="check-label"><input type="checkbox" name="advance"> <span data-i18n="transaction.illGetThisBack"></span></label>
           <button type="button" class="help-tip" data-help="advances">?</button>
@@ -466,10 +479,10 @@
     </div>
     <div id="balance-summary" class="balance-summary"></div>
     <form id="check-form" novalidate>
-      <p class="muted hint" data-i18n="accounts.enterWhatYourBankShows"></p>
+      <p class="muted hint" id="check-hint" data-i18n="accounts.enterWhatYourBankShows"></p>
       <div class="fields">
         <label class="field">
-          <span class="label"><span data-i18n="accounts.balanceInYourBank"></span> <span class="req" data-i18n-aria-label="common.required">*</span></span>
+          <span class="label"><span id="check-label" data-i18n="accounts.balanceInYourBank"></span> <span class="req" data-i18n-aria-label="common.required">*</span></span>
           <span class="money-input"><span class="currency"></span><input name="amount" inputmode="decimal" placeholder="0.00"></span>
           <span class="error" data-error="check"></span>
         </label>

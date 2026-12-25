@@ -88,12 +88,20 @@ class EveryScreen(PageTest):
 
     def dialogs(self, page, where, extended):
         for opener, dialog in [("#settings-btn", "#settings"), ("#manage-btn", "#manager"), ("#add-btn", "#expense-dialog"),
-                               ("#income-btn", "#expense-dialog"), ('.account-row[data-account="bank"]', "#balance-dialog")]:
+                               ("#income-btn", "#expense-dialog"), ('.account-row[data-account="bank"]', "#balance-dialog"),
+                               ('.account-row[data-account="cash"]', "#balance-dialog")]:
             page.locator(opener).first.click()
             page.wait_for_selector(f"{dialog}[open]")
             self.check(page, f"{where}, {dialog}")
             page.keyboard.press("Escape")
             page.wait_for_selector(f"{dialog}:not([open])", state="attached")
+        page.click("#add-btn")
+        page.wait_for_selector("#expense-dialog[open]")
+        page.click('#kind-options [data-kind="transfer"]')
+        page.click('#direction-options [data-direction="cash"]')
+        self.check(page, f"{where}, taking out cash")
+        page.keyboard.press("Escape")
+        page.wait_for_selector("#expense-dialog:not([open])", state="attached")
         self.import_any_bank(page, where)
         if extended:
             page.click("#add-btn")
@@ -315,3 +323,50 @@ class Advances(PageTest):
         page.wait_for_selector("#bank-dialog:not([open])", state="attached")
         expect(page.locator("#advances")).to_contain_text("118.50")
         self.check(page, "imported advance")
+
+
+class Cash(PageTest):
+    """Taking out cash isn't spending; paying with it is. In Simple mode it shows up once it's used."""
+
+    @staticmethod
+    def seed():
+        month = date.today().isoformat()[:7]
+        with db.session() as conn:
+            api.set_balance_start(conn, None, {"account": "bank", "amount": 50000, "date": f"{month}-01"}, None)
+            api.save_settings(conn, None, {"mode": "simple", "language": "en", "number_format": "point"}, None)
+
+    def test_taken_out_then_spent(self):
+        page = self.open()
+        bank, cash = (page.locator(f'.account-row[data-account="{a}"]') for a in ("bank", "cash"))
+        expect(cash).to_be_hidden()
+        page.click("#add-btn")
+        page.wait_for_selector("#expense-dialog[open]")
+        expect(page.locator("#cash-toggle")).to_be_hidden()
+        page.click('#kind-options [data-kind="transfer"]')
+        page.click('#direction-options [data-direction="cash"]')
+        page.fill("#add-form [name=amount]", "70")
+        page.click("#expense-submit")
+        page.wait_for_selector("#expense-dialog:not([open])", state="attached")
+        expect(cash).to_contain_text("70.00")
+        expect(bank).to_contain_text("430.00")
+        self.assertIn("0.00", page.locator("#total").inner_text())  # not spending
+        self.assertIn("Cash taken out", page.locator("#expenses").inner_text())
+
+        page.click("#add-btn")
+        page.wait_for_selector("#expense-dialog[open]")
+        page.fill("#add-form [name=amount]", "12.50")
+        page.fill("#add-form [name=payee]", "Market")
+        page.click("#cash-toggle .check-label")
+        page.click("#expense-submit")
+        page.wait_for_selector("#expense-dialog:not([open])", state="attached")
+        expect(cash).to_contain_text("57.50")
+        expect(bank).to_contain_text("430.00")
+        expect(page.locator("#total")).to_contain_text("12.50")
+
+        page.locator("#expenses .expense", has_text="Market").click()  # it stays paid in cash when edited
+        page.wait_for_selector("#expense-dialog[open]")
+        self.assertTrue(page.locator("#add-form [name=cash]").is_checked())
+        page.click("#expense-submit")
+        page.wait_for_selector("#expense-dialog:not([open])", state="attached")
+        expect(cash).to_contain_text("57.50")
+        self.check(page, "cash")

@@ -1,4 +1,4 @@
-// Bank and savings balances: the account rows on the overview and the account dialog
+// Bank, savings and cash balances: the account rows on the overview and the account dialog
 // (expected balance, checks against the bank, starting point). Their history is on the History page.
 import { datePicker } from "./controls.js";
 import { currencySymbol, example, inputAmount, isoDate, money, parseAmount, shortDate } from "./format.js";
@@ -7,9 +7,11 @@ import { t } from "./i18n.js";
 import { isSimple } from "./state.js";
 import { $, api, fieldError, once, toast } from "./ui.js";
 
-const ACCOUNTS = { bank: t("common.bankAccount"), savings: t("common.savings") };
+const ACCOUNTS = { bank: t("common.bankAccount"), savings: t("common.savings"), cash: t("common.cash") };
 const balances = {}; // per account: { start, start_date, expected, checks: [{ id, date, actual, expected, difference }] }
 let account = "bank"; // the account open in the dialog
+// Cash is counted, not looked up at a bank: these texts differ.
+const text = (a, bank, cash) => (a === "cash" ? cash : bank);
 const checkForm = $("#check-form");
 const startForm = $("#start-form");
 const checkDate = datePicker($("#check-date-btn"), checkForm.date);
@@ -22,6 +24,7 @@ export async function loadBalances() {
 
 function differenceText(diff) {
   if (diff === 0) return t("accounts.matches");
+  if (account === "cash") return diff < 0 ? t("accounts.lessCash", { amount: money(-diff) }) : t("accounts.moreCash", { amount: money(diff) });
   return diff < 0
     ? t("accounts.lessInYourBankA", { amount: money(-diff) })
     : t("accounts.moreInYourBankA", { amount: money(diff) });
@@ -38,9 +41,12 @@ function renderRows() {
     const status = row.querySelector(".balance-status");
     status.classList.remove("ok", "off");
     if (!set) status.textContent = t("accounts.addAStartingBalanceTo");
-    else if (!last) status.textContent = t("accounts.expectedTodayNotCheckedWith");
+    else if (a === "cash" && b.expected !== null && b.expected < 0) {
+      status.textContent = t("accounts.moreCashSpent"); // impossible in a wallet: something's missing
+      status.classList.add("off");
+    } else if (!last) status.textContent = text(a, t("accounts.expectedTodayNotCheckedWith"), t("accounts.expectedTodayNotCounted"));
     else if (last.difference === 0) {
-      status.textContent = t("accounts.matchedYourBankOn", { date: shortDate(last.date) });
+      status.textContent = text(a, t("accounts.matchedYourBankOn", { date: shortDate(last.date) }), t("accounts.matchedYourCashOn", { date: shortDate(last.date) }));
       status.classList.add("ok");
     } else {
       status.textContent = t("accounts.offOn", { amount: money(Math.abs(last.difference)), date: shortDate(last.date) });
@@ -56,13 +62,17 @@ function renderDialog() {
   const b = balances[account];
   const set = b.start !== null;
   $("#balance-title").textContent = ACCOUNTS[account];
+  $("#balance-dialog h2 .help-tip").dataset.help = text(account, "balance", "cash");
+  const counted = b.start === null ? {} : { amount: money(b.start), date: shortDate(b.start_date) };
+  const explained = set ? { bank: t("accounts.howBankIsCounted", counted), savings: t("accounts.howSavingsAreCounted", counted),
+    cash: t("accounts.howCashIsCounted", counted) }[account] : "";
+  $("#check-hint").textContent = text(account, t("accounts.enterWhatYourBankShows"), t("accounts.countYourCash"));
+  $("#check-label").textContent = text(account, t("accounts.balanceInYourBank"), t("accounts.cashYouHave"));
   setHtml($("#balance-summary"), set
     ? html`<span class="label">${t("accounts.expectedToday")}</span>
        <span class="balance-amount">${b.expected !== null ? money(b.expected) : "—"}</span>
-       <span class="muted">${account === "bank"
-         ? t("accounts.howBankIsCounted", { amount: money(b.start), date: shortDate(b.start_date) })
-         : t("accounts.howSavingsAreCounted", { amount: money(b.start), date: shortDate(b.start_date) })}</span>`
-    : html`<span class="muted">${t("accounts.firstEnterAStartingBalance")}</span>`);
+       <span class="muted">${explained}</span>`
+    : html`<span class="muted">${text(account, t("accounts.firstEnterAStartingBalance"), t("accounts.firstEnterYourCash"))}</span>`);
   checkForm.hidden = !set;
   setHtml($("#check-list"), html`${b.checks.map((c) => html`
     <li class="${c.difference === null ? "" : c.difference === 0 ? "ok" : "off"}">
@@ -74,7 +84,7 @@ function renderDialog() {
 }
 
 
-// Opens the dialog of an account ("bank" or "savings"), also from elsewhere (the savings offer).
+// Opens the dialog of an account ("bank", "savings" or "cash"), also from elsewhere (the savings offer).
 export function openAccount(name) {
   account = name;
   const b = balances[account];

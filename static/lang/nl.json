@@ -27,7 +27,16 @@
     "startingBalanceSaved": "Beginsaldo bewaard",
     "theBalanceDoesntMatch": "Het saldo klopt niet",
     "theBalanceMatches": "✓ Het saldo klopt",
-    "yourBalanceAtTheStart": "Je saldo aan het begin van een dag. Alles wat je vanaf die dag toevoegt telt erbij op, dus oudere transacties hoef je niet in te voeren."
+    "yourBalanceAtTheStart": "Je saldo aan het begin van een dag. Alles wat je vanaf die dag toevoegt telt erbij op, dus oudere transacties hoef je niet in te voeren.",
+    "lessCash": "{{amount}} minder dan verwacht — misschien ben je een contante uitgave vergeten",
+    "moreCash": "{{amount}} meer dan verwacht — misschien ben je vergeten toe te voegen dat je geld hebt opgenomen of gekregen",
+    "moreCashSpent": "Meer contant uitgegeven dan je had: voeg toe wat je hebt opgenomen, of een beginsaldo",
+    "expectedTodayNotCounted": "Verwacht vandaag · nog niet nageteld",
+    "matchedYourCashOn": "✓ Klopte met je contant geld op {{date}}",
+    "howCashIsCounted": "{{amount}} aan het begin van {{date}}, plus wat je sindsdien hebt opgenomen of contant ontvangen, min wat je contant hebt betaald of gestort.",
+    "countYourCash": "Tel je contant geld af en toe na, om te zien of al je contante uitgaven erin staan.",
+    "cashYouHave": "Contant geld dat je hebt",
+    "firstEnterYourCash": "Vul in hoeveel contant geld je hebt. Of voeg geld dat je opneemt toe als overboeking: dan houdt Budget het vanzelf bij."
   },
   "app": {
     "history": "Geschiedenis",
@@ -177,7 +186,10 @@
     "transactionCount_one": "{{count}} transactie",
     "transactionCount_other": "{{count}} transacties",
     "youCanTakeItFrom": "Je kunt het van je spaarrekening halen zodra je inkomen binnen is.",
-    "advance": "Voorgeschoten"
+    "advance": "Voorgeschoten",
+    "cash": "Contant geld",
+    "takeOutCash": "Geld opnemen",
+    "depositCash": "Geld storten"
   },
   "errors": {
     "amountAboveZero": "Vul een bedrag boven nul in, zoals {12.50}.",
@@ -197,7 +209,7 @@
     "generic": "Er ging iets mis. Laad de pagina opnieuw en probeer het nog eens.",
     "importEmpty": "Er staan geen transacties in dit bestand.",
     "importFailed": "{{payee}} op {{date}}: {{error}} Er is nog niets toegevoegd.",
-    "importTransferFailed": "De spaaroverboeking op {{date}}: {{error}} Er is nog niets toegevoegd.",
+    "importTransferFailed": "De overboeking op {{date}}: {{error}} Er is nog niets toegevoegd.",
     "importUnknownFile": "Dit bestand is geen bankexport die Budget kan lezen. Download je transacties bij je bank als CSV en probeer het opnieuw.",
     "importUnreadable": "In dit {{bank}}-bestand staat iets dat Budget niet begrijpt, dus er is niets gelezen. Exporteer het opnieuw als CSV en probeer het nog eens.",
     "inUse": "Dit kan niet worden verwijderd omdat er transacties op staan. Zet die transacties eerst op een ander budget of verwijder ze.",
@@ -258,7 +270,8 @@
     "startingPoint": "Het saldo waar je mee begint. Oudere transacties hoef je niet in te voeren: alles wat je vanaf die dag toevoegt, telt erbij op.",
     "whatDoesThisMean": "Wat betekent dit?",
     "advances": "Voorgeschoten: een uitgave voor een ander die je terugkrijgt. Die gaat van je saldo af, maar telt niet mee in je uitgaven of budgetten. Komt het geld terug, vink het dan aan bij dat inkomen: dat deel telt niet als inkomen.",
-    "incomePlan": "Welk verwacht inkomen dit is. Zodra het binnen is, verwacht Budget het deze maand niet meer, ook als het meer of minder is dan gepland. Automatisch kijkt Budget naar de naam van wie je betaalde of de omschrijving, of naar wat je eerder bij hen koos."
+    "incomePlan": "Welk verwacht inkomen dit is. Zodra het binnen is, verwacht Budget het deze maand niet meer, ook als het meer of minder is dan gepland. Automatisch kijkt Budget naar de naam van wie je betaalde of de omschrijving, of naar wat je eerder bij hen koos.",
+    "cash": "Geld opnemen is geen uitgave: je hebt het nog. Wat je contant betaalt is wel een uitgave, en gaat van je contant geld af in plaats van je betaalrekening."
   },
   "history": {
     "asOneBudget": "Als één budget",
@@ -284,7 +297,8 @@
     "thisMonthIsAddedOnce": "Deze maand komt erbij zodra hij voorbij is.",
     "usuallyMoneyLeft": "Meestal geld over",
     "usuallyOver": "Meestal erover",
-    "whatWasSpentInThese": "Wat er in deze maanden is uitgegeven, tegenover hun budgetten bij elkaar opgeteld (zonder wat is meegenomen)."
+    "whatWasSpentInThese": "Wat er in deze maanden is uitgegeven, tegenover hun budgetten bij elkaar opgeteld (zonder wat is meegenomen).",
+    "theExpectedCashAtThe": "Het contant geld dat je aan het eind van de maand had moeten hebben."
   },
   "import": {
     "addCount_one": "{{count}} transactie toevoegen",
@@ -322,7 +336,9 @@
     "whichColumnIsWhich": "Welke kolom is wat?",
     "advanceOption": "Voorgeschoten (krijg je terug)",
     "paysBackGroup": "Terugbetaling van voorgeschoten kosten",
-    "paysBack": "Terugbetaling {{payee}}"
+    "paysBack": "Terugbetaling {{payee}}",
+    "cashOption": "Geld opgenomen (geen uitgave)",
+    "depositOption": "Contant geld gestort (geen inkomen)"
   },
   "outlook": {
     "addExpectedIncome": "Verwacht inkomen toevoegen",
@@ -532,7 +548,9 @@
     "advanceRepaid": "terugbetaald",
     "advancePartlyOpen": "nog {{amount}} terug te krijgen",
     "advanceOpen": "nog terug te krijgen",
-    "transfers": "Overboekingen"
+    "transfers": "Overboekingen",
+    "cashTakenOut": "Contant geld opgenomen",
+    "cashDeposited": "Contant geld gestort"
   },
   "settings": {
     "allYourDataInOne": "Al je gegevens in één bestand, om veilig te bewaren of naar een andere computer te verhuizen.",
@@ -603,7 +621,7 @@
     "editTransfer": "Overboeking bewerken",
     "enterAnAmountForEach": "Vul voor elk deel een bedrag in. Je mag er één leeg laten: dat krijgt de rest.",
     "enterTheAmountAsA": "Vul het bedrag in als getal, zoals {{example}}.",
-    "enterTheAmountToMove": "Vul het bedrag in dat je wilt overboeken.",
+    "enterTheAmountToMove": "Vul het bedrag van de overboeking in.",
     "enterTheAmountYouPaid": "Vul het bedrag in dat je hebt betaald.",
     "enterTheAmountYouReceived": "Vul het bedrag in dat je hebt ontvangen.",
     "enterWhoPaidYou": "Vul in wie je heeft betaald.",
@@ -650,7 +668,13 @@
     "illGetThisBack": "Dit krijg ik terug (voorgeschoten)",
     "expectedIncome": "Verwacht inkomen",
     "recognizeAutomatically": "Automatisch herkennen",
-    "noneExtraIncome": "Geen: extra inkomen"
+    "noneExtraIncome": "Geen: extra inkomen",
+    "paidInCash": "Contant betaald",
+    "receivedInCash": "Contant ontvangen",
+    "takingOutExplained": "Het gaat van je betaalrekening naar je contant geld en is geen uitgave. Voeg wat je ermee betaalt toe als uitgave, met ‘Contant betaald’ aangevinkt.",
+    "depositExplained": "Het gaat van je contant geld naar je betaalrekening en is geen inkomen.",
+    "tookOutCash": "{{amount}} contant opgenomen",
+    "depositedCash": "{{amount}} contant gestort"
   },
   "updates": {
     "andEarlierVersions_one": "En {{count}} eerdere versie, zie GitHub.",

@@ -50,7 +50,7 @@ CREATE TABLE IF NOT EXISTS expenses (
     amount_cents INTEGER NOT NULL,
     payee TEXT NOT NULL DEFAULT '',   -- who was paid, or for income: who paid
     description TEXT NOT NULL DEFAULT '',
-    kind TEXT NOT NULL DEFAULT 'expense',  -- 'expense', 'income', 'save', 'withdraw' or 'advance' (see _v4)
+    kind TEXT NOT NULL DEFAULT 'expense',  -- 'expense', 'income', 'save', 'withdraw', 'advance' (see _v4), 'cash' or 'deposit' (see _v6)
     paid_date TEXT  -- YYYY-MM-DD the money actually moved, when not on `date` (e.g. paid in advance)
 );
 CREATE TABLE IF NOT EXISTS splits (
@@ -206,8 +206,17 @@ def _v5_income_links(conn):
     """)
 
 
+def _v6_cash(conn):
+    """Version 6: cash as an account next to the bank and savings: taken out of the bank (kind
+    'cash') or put back into it ('deposit'), and expenses, income and advances paid in cash
+    (`account` 'cash'). Older versions would count those wrong in the bank balance, so they
+    can't open the data."""
+    if "account" not in _columns(conn, "expenses"):
+        conn.execute("ALTER TABLE expenses ADD COLUMN account TEXT NOT NULL DEFAULT 'bank'")
+
+
 # MIGRATIONS[n] upgrades the database from version n to n + 1.
-MIGRATIONS = [_v1_baseline, _v2_plan_interval, _v3_mode, _v4_advances, _v5_income_links]
+MIGRATIONS = [_v1_baseline, _v2_plan_interval, _v3_mode, _v4_advances, _v5_income_links, _v6_cash]
 
 
 class TooNewError(Exception):

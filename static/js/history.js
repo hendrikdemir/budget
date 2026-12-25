@@ -17,6 +17,7 @@ const COLUMN_TIPS = () => ({
   Result: t("history.incomeMinusSpendingWhatThe"),
   "Bank account": t("history.theExpectedBalanceAtThe"),
   Savings: t("history.theExpectedSavingsAtThe"),
+  Cash: t("history.theExpectedCashAtThe"),
 });
 
 export async function renderHistory() {
@@ -75,12 +76,13 @@ export async function renderHistory() {
 
   const cell = (v, cls = "") => html`<td class="${cls}">${v === null ? "—" : money(v)}</td>`;
   const tips = COLUMN_TIPS();
+  const cash = h.months.some((r) => r.cash !== null); // only a column for those who keep it
   setHtml($("#history-table"), html`
     <thead><tr>${[[t("common.month")], [t("common.income"), tips.Income], [t("common.spent"), tips.Spent], [t("common.result"), tips.Result],
-      [t("common.bankAccount"), tips["Bank account"]], [t("history.savings"), tips.Savings]].map(([label, tip]) => tipHead(label, tip))}</tr></thead>
+      [t("common.bankAccount"), tips["Bank account"]], [t("history.savings"), tips.Savings], ...(cash ? [[t("common.cash"), tips.Cash]] : [])].map(([label, tip]) => tipHead(label, tip))}</tr></thead>
     <tbody>${[...h.months].reverse().map((r) => html`<tr>
       <td>${cap(monthOnly(r.month, "long"))}</td>
-      ${cell(r.income)}${cell(r.spent)}<td class="${r.net < 0 ? "neg" : ""}">${signed(r.net)}</td>${cell(r.bank)}${cell(r.savings)}
+      ${cell(r.income)}${cell(r.spent)}<td class="${r.net < 0 ? "neg" : ""}">${signed(r.net)}</td>${cell(r.bank)}${cell(r.savings)}${cash ? cell(r.cash) : ""}
     </tr>`)}</tbody>`);
 }
 

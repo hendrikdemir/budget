@@ -120,9 +120,9 @@ class Advances(AppTest):
         _, data = export.transactions_csv(self.conn, "2026-11")
         rows = data.decode("utf-8-sig").splitlines()
         self.assertEqual(rows[1:], [
-            "2026-11-09,2026-11-09,Advance,Hotel,,,,-41.50,-41.50",
-            "2026-11-25,2026-11-25,Income,Employer,,,,3000.00,3041.50",
-            "2026-11-25,2026-11-25,Reimbursement,Employer,,,,41.50,3041.50",
+            "2026-11-09,2026-11-09,Advance,Hotel,,,,-41.50,-41.50,Bank",
+            "2026-11-25,2026-11-25,Income,Employer,,,,3000.00,3041.50,Bank",
+            "2026-11-25,2026-11-25,Reimbursement,Employer,,,,41.50,3041.50,Bank",
         ])
         _, found = bank_import.read_file(data)
         self.assertEqual([(t["kind"], t["amount"], t["parts"]) for t in found],

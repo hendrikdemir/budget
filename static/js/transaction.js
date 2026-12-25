@@ -14,11 +14,11 @@ import { $, api, confirmDialog, once, toast } from "./ui.js";
 
 const form = $("#add-form");
 let editing = null; // the transaction being edited, or null when adding
-let kind = "expense"; // "expense", "income", "advance", or a transfer: "save" (to savings) or "withdraw"
+let kind = "expense"; // "expense", "income", "advance", or a transfer: "save" (to savings), "withdraw", "cash" (taken out) or "deposit"
 let splitMode = false;
 let dialogData = null; // month data for the month of the transaction's date
 
-const isTransferKind = () => kind === "save" || kind === "withdraw";
+const isTransferKind = () => isTransfer({ kind });
 
 // ---- Paying advances back (income) ----
 // The advances this income can pay back: those still open, and those it already pays back
@@ -312,7 +312,7 @@ function clearError(name) {
   el.closest(".field").classList.remove("invalid");
 }
 
-// Labels and fields that differ between expenses, income and savings transfers.
+// Labels and fields that differ between expenses, income and transfers.
 function applyKind() {
   const income = kind === "income", transfer = isTransferKind(), advance = kind === "advance";
   const titles = transfer ? [t("transaction.editTransfer"), t("transaction.newTransfer"), t("transaction.addTransfer")]
@@ -323,6 +323,12 @@ function applyKind() {
   document.querySelectorAll("#kind-options button").forEach((b) => b.classList.toggle("active", b.dataset.kind === (transfer ? "transfer" : advance ? "expense" : kind)));
   $("#advance-toggle").hidden = kind !== "expense" && !advance;
   form.advance.checked = advance;
+  // Paying in cash is offered once there is cash, and always with every feature on.
+  $("#cash-toggle").hidden = transfer || (isSimple() && !dialogData?.uses_cash && !form.cash.checked);
+  $("#cash-label").textContent = income ? t("transaction.receivedInCash") : t("transaction.paidInCash");
+  $("#cash-hint").hidden = kind !== "cash" && kind !== "deposit";
+  $("#cash-hint").textContent = kind === "cash" ? t("transaction.takingOutExplained") : t("transaction.depositExplained");
+  showCash();
   document.querySelectorAll("#direction-options button").forEach((b) => b.classList.toggle("active", b.dataset.direction === kind));
   $("#transfer-field").hidden = !transfer;
   $("#payee-field").hidden = transfer;
@@ -340,6 +346,11 @@ function applyKind() {
   clearError("payee");
   updateSplits();
 }
+// Cash never leaves the bank on another day.
+function showCash() {
+  $(".paid-field").hidden = !isTransferKind() && form.cash.checked;
+}
+form.cash.onchange = showCash;
 form.advance.onchange = () => {
   kind = form.advance.checked ? "advance" : "expense";
   applyKind();
@@ -374,6 +385,7 @@ export async function openTransaction(transaction = null, newKind = "expense", p
     form.amount.value = inputAmount(transaction.amount);
     form.payee.value = transaction.payee;
     form.description.value = transaction.description;
+    form.cash.checked = transaction.account === "cash";
     date.set(transaction.date);
     showPaidDate(transaction.paid_date);
     $(".paid-field").classList.toggle("keep", !!transaction.paid_date); // shown with only the basics too, when it has one
@@ -428,7 +440,7 @@ form.onsubmit = once(async (e) => {
   }
 
   const body = {
-    kind, date: form.date.value, paid_date: form.paid_date.value || null, amount: total, payee: payee.value, description: form.description.value,
+    kind, account: !transfer && form.cash.checked ? "cash" : "bank", date: form.date.value, paid_date: form.paid_date.value || null, amount: total, payee: payee.value, description: form.description.value,
     // Parts without a budget stay uncategorized: whatever the splits don't cover.
     splits: transfer || kind === "advance" ? [] : parts.filter((p) => p.line).map((p) => ({ ...lineBody(p.line), amount: p.amount })),
     repays,
@@ -439,7 +451,8 @@ form.onsubmit = once(async (e) => {
   $("#expense-dialog").close();
   const params = { amount: money(total), payee: payee.value };
   toast(editing ? t("transaction.changesSaved")
-    : transfer ? (kind === "save" ? t("transaction.movedToSavings", params) : t("transaction.movedFromSavings", params))
+    : kind === "save" ? t("transaction.movedToSavings", params) : kind === "withdraw" ? t("transaction.movedFromSavings", params)
+    : kind === "cash" ? t("transaction.tookOutCash", params) : kind === "deposit" ? t("transaction.depositedCash", params)
     : kind === "income" ? t("transaction.addedFrom", params) : kind === "advance" ? t("transaction.addedAdvance", params) : t("transaction.addedAt", params));
   state.month = form.date.value.slice(0, 7);
   load();
