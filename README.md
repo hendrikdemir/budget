@@ -60,7 +60,7 @@ Your spending, what's left in each budget, and anything spent outside your budge
 
 <img src="docs/screenshots/import.png" alt="Reviewing transactions imported from a bank export, with suggested budgets and a likely duplicate unchecked">
 
-Export your transactions from your bank as CSV and choose **Import** above your transactions. Budget fills in every transaction: the date, the amount, who was paid (or paid you), the note, and transfers to or from savings. Payees you've paid before get the name and budget you used last time. You review each one before anything is added, and transactions that look like they're already in Budget are unchecked, so nothing is added twice. Money coming in that matches something you're still to get back is suggested as its repayment.
+Export your transactions from your bank as CSV and choose **Import** above your transactions. Budget fills in every transaction: the date, the amount, who was paid (or paid you), the note, and transfers to or from savings. Cash you took out is suggested as cash, not as spending. Payees you've paid before get the name and budget you used last time. You review each one before anything is added, and transactions that look like they're already in Budget are unchecked, so nothing is added twice. Money coming in that matches something you're still to get back is suggested as its repayment.
 
 Budget reads a CSV from any bank. It recognises the date, amount, payee and note columns by their names; when it can't tell which column is which (or the file has no header row), it asks you once and remembers your choice for files like it. **Wrong columns?** in the review lets you choose again. Budget also reads its own CSV exports, with their budgets and splits, for example to move transactions between two copies of Budget.
 
@@ -76,7 +76,7 @@ Transactions are grouped per day. Search by payee, note, budget or amount, filte
 
 <img src="docs/screenshots/history.png" alt="The History page: a year's income, spending and result, with the bank and savings balance per month">
 
-The History page shows a year at a glance: what came in, what went out and what was left, and how your bank account and savings developed, month by month. It starts at your starting balance (or, without one, at your first transaction), so months before you began keeping track aren't shown.
+The History page shows a year at a glance: what came in, what went out and what was left, and how your bank account, savings and any cash developed, month by month. It starts at your starting balance (or, without one, at your first transaction), so months before you began keeping track aren't shown.
 
 <img src="docs/screenshots/budget-history.png" alt="Each budget per month: a bar for what was spent of what there was, with the total spent of budgeted">
 
@@ -104,7 +104,7 @@ Choose **Extended** in Settings, or accept an offer, and Budget shows every feat
 
 ### Ready for next month?
 
-In the last week of the month, Budget compares your bank balance, plus the income you still expect this month, with what next month needs and tells you exactly how much is short or spare. Once your income is in, one click moves the difference to or from your savings.
+In the last week of the month, Budget compares your bank balance and cash, plus the income you still expect this month, with what next month needs and tells you exactly how much is short or spare. Once your income is in, one click moves the difference to or from your savings.
 
 ### Budgets that fit real life
 
@@ -119,7 +119,7 @@ In the last week of the month, Budget compares your bank balance, plus the incom
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/transaction.png" alt="Adding an expense split across two budgets, with a preview that one goes over"></td>
+<td width="50%"><img src="docs/screenshots/transaction.png" alt="Adding an expense split across two budgets, with a preview of what's left in each"></td>
 <td>
 
 - **Split** one purchase across several budgets, and see the effect on each.
@@ -140,6 +140,25 @@ Set a starting balance for your bank account and savings, and Budget keeps track
 
 </td>
 <td width="50%"><img src="docs/screenshots/savings.png" alt="Checking the savings account against what the bank shows"></td>
+</tr>
+</table>
+
+### Keep track of cash
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/transfer.png" alt="Taking out cash: from the bank account to cash, with what each balance becomes"></td>
+<td>
+
+Taking out cash isn't spending: you still have the money. Add it as a **Transfer** to **Cash**, and it moves from your bank account to your cash balance.
+
+- **Pay in cash:** tick *Paid in cash* with an expense. It counts in your budgets and comes off your cash.
+- **Count your cash** now and then, to see whether you forgot an expense.
+- **Looking ahead** counts your cash too, so taking it out changes nothing there.
+
+This works in Simple mode as well: *Paid in cash* appears once you have cash.
+
+</td>
 </tr>
 </table>
 

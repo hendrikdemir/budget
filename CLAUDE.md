@@ -45,7 +45,8 @@ pywebview and PyInstaller are used for the desktop app. There is no web build st
   itself; those results are shared, so copy before adding to them.
 - `app/budgets.py`: budget history, carry-over, transactions, and `month_data()`, which
   computes a month's budget lines, totals and leftover.
-- `app/accounts.py`: expected balances (starting point + transactions by paid date) and `year_history()`
+- `app/accounts.py`: expected balances of the bank, savings and cash (starting point + transactions by paid date;
+  cash starts by itself at its first transaction) and `year_history()`
   for the History page; `budgets.budget_history()` adds each budget per month.
 - `app/outlook.py`: `month_outlook()` ("ready for next month?") and `projection()`. Plans
   repeat once, monthly or every `every_months` months (`falls_in()`).
@@ -84,9 +85,12 @@ pywebview and PyInstaller are used for the desktop app. There is no web build st
 - Budget lines are keyed `i<id>` (item) or `c<id>` (category without items). A category that
   gets items later keeps its own budget in the months before (`single` in `categories_for()`).
 - Wrap handlers that save something in `once()` (`ui.js`), so a double click can't save twice.
-  Transactions are stored in the `expenses` table with `kind` expense/income/save/withdraw/advance. An
+  Transactions are stored in the `expenses` table with `kind` expense/income/save/withdraw/advance/cash/deposit. An
   advance is paid for someone else and comes back: it's in the bank balance but not spending; income
   that pays it back is linked in `reimbursements`, and that part isn't income (`budgets.received()`).
+  Taking out cash (`cash`) or depositing it (`deposit`) is a transfer, like savings: no spending or income.
+  Expenses, income and advances with `account` 'cash' change the cash balance instead of the bank's. "Ready
+  for next month?" and the Outlook count bank and cash together; only what's in the bank can go to savings.
 - History-based data (budgets, plan amounts) changes "from a month onward"; earlier
   months must never change.
 - **Every text is in a language file**, never in code: `static/lang/en.json` (the source) and a file
